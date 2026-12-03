@@ -1,6 +1,6 @@
-/* The visual channel only opens on request; Nexa's hologram stays present. */
+/* The visual channel only opens on request; Axis's hologram stays present. */
 :root {
-  color-scheme: dark; background: #111c1a;
+  color-scheme: dark; background: #000;
   --hud-ground: #061a13; --hud-ink: #e4faee; --hud-soft: #a3c5b5;
   --hud-line: #295541; --hud-accent: #96f0c8; --hud-aqua: #8ae5da;
   --hud-font: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
@@ -9,7 +9,7 @@
 * { box-sizing: border-box; }
 html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
 body {
-  background: radial-gradient(circle at 50% 48%, #243d36 0%, #172622 52%, #111c1a 100%);
+  background: #000;
   overscroll-behavior: none;
 }
 .orb-scene { position: fixed; inset: 0; overflow: hidden; }

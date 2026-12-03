@@ -34,7 +34,7 @@ class OwnerVoice:
         """Download the public model once. Called by setup or an explicit UI action."""
         with self._lock:
             if importlib.util.find_spec("sherpa_onnx") is None:
-                raise RuntimeError("Run setup.ps1 to install the speaker recognition package, then restart Nexa.")
+                raise RuntimeError("Run setup.ps1 to install the speaker recognition package, then restart Axis.")
             if not self.model_path.is_file():
                 self.model_path.parent.mkdir(parents=True, exist_ok=True)
                 partial = self.model_path.with_suffix(".part")

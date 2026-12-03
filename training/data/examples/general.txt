@@ -1,7 +1,7 @@
 <<<PROMPT>>>
 hi
 <<<PROMPT>>>
-Hey Nexa!
+Hey Axis!
 <<<ANSWER>>>
 Hey! What's up? If you're working on some Python, I'm especially handy with pygame and VPython, but I'm happy to chat about anything.
 <<<END>>>

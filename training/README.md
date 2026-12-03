@@ -1,8 +1,8 @@
-# Training Nexa's offline brain for pygame and VPython
+# Training Axis's offline brain for pygame and VPython
 
-This folder fine-tunes Gemma 3 1B (the model behind Nexa's offline mode) on pygame and
+This folder fine-tunes Gemma 3 1B (the model behind Axis's offline mode) on pygame and
 VPython coding, and adds the result to Ollama as a separate model, `nexa-coder`. Your
-normal `gemma3:1b` is never changed. Nothing here is part of the Nexa installer
+normal `gemma3:1b` is never changed. Nothing here is part of the Axis installer
 (`make-package.ps1` only packs the files it lists).
 
 Everything runs on this PC's CPU; no GPU or internet is needed after setup.
@@ -16,7 +16,7 @@ Everything runs on this PC's CPU; no GPU or internet is needed after setup.
    strict stand-in (`checker/vpython_stub`) that rejects made-up names like `position=` or
    `vpython.Cube`, which the real one would silently accept or only fail in the browser.
 3. **Training** (`train.py`): LoRA, so only about 1% of the weights are trained. Chats are
-   laid out exactly like Ollama sends them, with Nexa's real system prompt (read from
+   laid out exactly like Ollama sends them, with Axis's real system prompt (read from
    `server.py`) in most of them.
 4. **Export** (`export.py`): merges the result into the model, converts it to an 8-bit
    GGUF file with llama.cpp's converter (`tools/llama.cpp-0.7.0`, with its `gguf` package
@@ -32,7 +32,7 @@ works" = I read the program and it does what was asked.
 
 | Model | Works | Really works |
 | --- | --- | --- |
-| gemma3:1b (Nexa's default) | 0 | 0 |
+| gemma3:1b (Axis's default) | 0 | 0 |
 | nexa-coder (gemma3:1b + this training) | 0 | 0 to 1 |
 | nexa-coder + an example | 4 | about 1 |
 | gemma3:4b | 9 | 3, plus 2 nearly |
@@ -50,7 +50,7 @@ Its mistakes run without errors, so the automatic check can't see them: a ball w
 keeps it moving down, an Earth and Moon whose positions never change, a particle 2e-10 m wide
 on a 6 cm orbit, a pendulum that gains energy until it loops over the top after 40 seconds.
 
-**Fixing bugs** (2026-10-26, through Nexa's real chat on a spare port; replies in
+**Fixing bugs** (2026-10-26, through Axis's real chat on a spare port; replies in
 `out/debug_qwen2.5-coder_7b.jsonl`): 12 broken programs from the tests above, 6 sent with
 their error message and 6 with a description of what looks wrong. Read and run by hand:
 5 fully fixed (paint, missing `BLACK`, pendulum, projectile that never stopped, shaking
@@ -62,7 +62,7 @@ invisible particle stayed invisible). Its explanations were often wrong even whe
 was right, and twice it sent a snippet instead of the whole program. Speed: first words
 after 6-9 s (69 s when the model wasn't loaded yet), done after 40 s to 3 minutes.
 
-**What Nexa uses:** `server.py` sends pygame/VPython questions that would be answered on this
+**What Axis uses:** `server.py` sends pygame/VPython questions that would be answered on this
 PC to `qwen2.5-coder:7b` (if installed) and adds the closest example from `data/examples` as an
 earlier turn of the chat (`retrieval.py`). The README in the main folder explains it for users.
 
@@ -84,8 +84,8 @@ Run these from this folder with its own Python: `.venv\Scripts\python`.
 is the latest). To export an earlier one: `python export.py --adapter out/lora_epoch2`.
 Stopping training with Ctrl+C saves what it has so far.
 
-To use the new model in Nexa, pick `nexa-coder` in the model menu, or set
-`ASSISTANT_MODEL=nexa-coder` before starting Nexa.
+To use the new model in Axis, pick `nexa-coder` in the model menu, or set
+`ASSISTANT_MODEL=nexa-coder` before starting Axis.
 
 ## Adding more examples
 

@@ -1,4 +1,4 @@
-# One-time setup for Nexa. This is the only step that needs internet;
+# One-time setup for Axis. This is the only step that needs internet;
 # afterwards the assistant runs fully offline. start.bat runs it automatically
 # the first time, so on a new PC you only need to double-click start.bat.
 #
@@ -62,14 +62,18 @@ function Has-NvidiaGpu {
 
 function New-Shortcut($folder) {
     $shell = New-Object -ComObject WScript.Shell
-    $lnk = $shell.CreateShortcut((Join-Path $folder "Nexa.lnk"))
-    # pythonw runs her without a console window; what she hears goes to logs\nexa.log.
+    $lnk = $shell.CreateShortcut((Join-Path $folder "Axis.lnk"))
+    # pythonw runs him without a console window; what he hears goes to logs\nexa.log.
     $lnk.TargetPath = Join-Path $PSScriptRoot ".venv\Scripts\pythonw.exe"
     $lnk.Arguments = "`"$(Join-Path $PSScriptRoot 'server.py')`" --launch"
     $lnk.WorkingDirectory = $PSScriptRoot
-    $lnk.IconLocation = Join-Path $PSScriptRoot "static\nexa.ico"
-    $lnk.Description = "Talk to Nexa, your offline AI assistant"
+    $lnk.IconLocation = Join-Path $PSScriptRoot "static\axis.ico"
+    $lnk.Description = "Talk to Axis, your offline AI assistant"
     $lnk.Save()
+    $oldShortcut = Join-Path $folder "Nexa.lnk"
+    if ((Test-Path -LiteralPath $oldShortcut) -and $shell.CreateShortcut($oldShortcut).TargetPath -eq $lnk.TargetPath) {
+        Remove-Item -LiteralPath $oldShortcut -Force
+    }
 }
 
 Step "Python"
@@ -84,7 +88,7 @@ if (-not (Test-Path .venv\Scripts\python.exe)) {
     }
     Note "Using $python"
     & $python -m venv .venv
-    if ($LASTEXITCODE -ne 0) { Fail "Couldn't create Nexa's Python environment (.venv)." }
+    if ($LASTEXITCODE -ne 0) { Fail "Couldn't create Axis's Python environment (.venv)." }
 }
 
 Step "Python packages (about 300 MB)"
@@ -127,7 +131,7 @@ Step "Downloading the AI brain '$Model'"
 & $ollama pull $Model
 if ($LASTEXITCODE -ne 0) { Fail "Downloading the AI model failed. Check the internet connection and run start.bat again." }
 
-Step "Downloading Nexa's hearing and voices"
+Step "Downloading Axis's hearing and voices"
 .\.venv\Scripts\python.exe server.py --prefetch
 if ($LASTEXITCODE -ne 0) { Fail "Downloading the speech or voice models failed. Check the internet connection and run start.bat again." }
 
@@ -136,7 +140,7 @@ foreach ($place in @(@("Desktop", "Desktop"), @("Programs", "Start menu"))) {
     if ($NoDesktop -and $place[0] -eq "Desktop") { continue }
     try {
         New-Shortcut ([Environment]::GetFolderPath($place[0]))
-        Note "Added Nexa to the $($place[1])."
+        Note "Added Axis to the $($place[1])."
     } catch {
         Note "Couldn't add a $($place[1]) shortcut: $($_.Exception.Message)"
     }
@@ -144,4 +148,4 @@ foreach ($place in @(@("Desktop", "Desktop"), @("Programs", "Start menu"))) {
 
 Set-Content -Path .venv\nexa-ready -Value $Model  # tells start.bat that setup finished
 Set-Content -Path .venv\owner-voice-ready -Value "1"  # upgrades older installs with owner voice recognition
-Write-Host "`nAll set. Open Nexa from the desktop shortcut (no internet needed from now on)." -ForegroundColor Green
+Write-Host "`nAll set. Open Axis from the desktop shortcut (no internet needed from now on)." -ForegroundColor Green

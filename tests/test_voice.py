@@ -173,11 +173,11 @@ class SpeechTests(unittest.TestCase):
         model.transcribe.side_effect = [(iter([bad]), info), (iter([good]), info)]
         name = server.WHISPER_ACCURATE_MODEL
         with patch.object(server, "get_whisper", return_value=model), patch.dict(server._stt_device, {name: "cpu"}):
-            text, _, _ = server._transcribe(np.zeros(32000, np.float32), True, "Nexa")
+            text, _, _ = server._transcribe(np.zeros(32000, np.float32), True, "Axis")
         self.assertEqual(text, good.text)
         self.assertEqual(model.transcribe.call_count, 2)
         first, retry = model.transcribe.call_args_list
-        self.assertEqual(first.kwargs["hotwords"], "Nexa")
+        self.assertEqual(first.kwargs["hotwords"], "Axis")
         self.assertIsNone(retry.kwargs["hotwords"])
         for call in (first, retry):
             self.assertEqual(call.kwargs["temperature"], 0)
@@ -199,6 +199,37 @@ class SpeechTests(unittest.TestCase):
             self.assertEqual(server._transcribe(np.zeros(32000, np.float32), True)[0], "")
         model.transcribe.assert_called_once()
 
+    def test_multilingual_hearing_detects_language_instead_of_forcing_english(self):
+        model = Mock()
+        model.transcribe.return_value = (iter([]), SimpleNamespace(duration_after_vad=0))
+        with patch.object(server, 'WHISPER_ACCURATE_MODEL', 'small'), patch.object(server, 'get_whisper', return_value=model), patch.dict(server._stt_device, {'small': 'cpu'}):
+            server._transcribe(np.zeros(32000, np.float32), True)
+        self.assertIsNone(model.transcribe.call_args.kwargs['language'])
+
+    def test_name_only_call_uses_english_wake_decoder(self):
+        model = Mock()
+        model.transcribe.return_value = (iter([]), SimpleNamespace(duration_after_vad=0))
+        with patch.object(server, 'get_whisper', return_value=model) as load, patch.dict(server._stt_device, {server.WHISPER_WAKE_MODEL: 'cpu'}):
+            server._transcribe(np.zeros(32000, np.float32), True, 'Axis', wake_only=True)
+        load.assert_called_once_with(server.WHISPER_WAKE_MODEL)
+        self.assertEqual(model.transcribe.call_args.kwargs['language'], 'en')
+        self.assertFalse(model.transcribe.call_args.kwargs['word_timestamps'])
+
+    def test_old_name_mishearing_is_not_rewritten_as_axis(self):
+        segment = SimpleNamespace(text='Next, sir.', avg_logprob=-0.2, compression_ratio=1)
+        model = Mock()
+        model.transcribe.side_effect = lambda *a, **kw: (iter([segment]), SimpleNamespace(duration_after_vad=1))
+        devices = {server.WHISPER_WAKE_MODEL: 'cpu', server.WHISPER_ACCURATE_MODEL: 'cpu'}
+        with patch.object(server, 'get_whisper', return_value=model), patch.dict(server._stt_device, devices):
+            self.assertEqual(server._transcribe(np.zeros(32000, np.float32), True, 'Axis', wake_only=True)[0], 'Next, sir.')
+            self.assertEqual(server._transcribe(np.zeros(32000, np.float32), True)[0], 'Next, sir.')
+
+    def test_only_axis_name_calls_can_use_the_short_wake_path(self):
+        for phrase in ('Axis', 'Hey Axis', 'AXIS!', 'Axis Axis'):
+            self.assertTrue(server._is_wake_call(phrase), phrase)
+        for phrase in ('Nexa', 'Next, sir.', 'Axis open Chrome', 'the x-axis', 'axis of symmetry'):
+            self.assertFalse(server._is_wake_call(phrase), phrase)
+
     def test_quiet_audio_amplification_is_bounded(self):
         audio = np.array([0.01, -0.02], np.float32)
         np.testing.assert_allclose(server.louder(audio), audio * 10)
@@ -207,6 +238,7 @@ class SpeechTests(unittest.TestCase):
 
 class VoiceApiTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
+        self.enterContext(patch.object(server, "OWNER_VOICE_REQUIRED", True))
         self.owner = Mock()
         self.owner.status.return_value = {"enrolled": True, "ready": True}
         self.owner.verify.return_value = (True, "matched")
@@ -241,6 +273,37 @@ class VoiceApiTests(unittest.IsolatedAsyncioTestCase):
             self.assertIsNone(decoder.call_args.args[2])
             self.assertTrue(decoder.call_args.args[1])
 
+    async def test_natural_mode_accepts_a_short_command_without_speaker_verification(self):
+        short_pcm = self.pcm[:int(16000 * 2 * 0.7)]
+        with patch.object(server, 'OWNER_VOICE_REQUIRED', False), patch.object(server, '_transcribe', return_value=('Open Chrome', 0, 'test/cpu')), patch.object(server, 'log'):
+            response = await self.client.post('/api/transcribe?for=request&q=accurate', content=short_pcm)
+            status = await self.client.get('/api/owner')
+        self.assertEqual(response.json()['text'], 'Open Chrome')
+        self.assertEqual(response.json()['owner'], 'not_required')
+        self.assertFalse(status.json()['required'])
+        self.owner.verify.assert_not_called()
+
+    async def test_name_decoder_never_recovers_an_uncertain_command(self):
+        for required in (False, True):
+            with self.subTest(required=required), patch.object(server, 'OWNER_VOICE_REQUIRED', required), patch.object(server, '_transcribe', side_effect=[('', 0, 'test/cpu'), ('Open Chrome', 0, 'test/cpu')]), patch.object(server, 'log'):
+                response = await self.client.post('/api/transcribe?for=request&q=accurate', content=self.pcm)
+            self.assertEqual(response.json()['text'], '')
+            self.assertTrue(response.json()['retry'])
+            self.assertFalse(response.json().get('wake_only', False))
+
+    async def test_name_only_fallback_preserves_the_speaker_check_and_cannot_carry_a_command(self):
+        for required in (False, True):
+            with self.subTest(required=required), patch.object(server, 'OWNER_VOICE_REQUIRED', required), patch.object(server, '_transcribe', side_effect=[('', 0, 'test/cpu'), ('Hey Axis', 0, 'test/cpu')]):
+                response = await self.client.post('/api/transcribe?for=wake&q=accurate', content=self.pcm)
+            self.assertEqual(response.json()['text'], 'Axis')
+            self.assertTrue(response.json()['wake_only'])
+            self.assertEqual(response.json()['owner'], 'matched' if required else 'not_required')
+
+    async def test_natural_background_listening_does_not_log_unaddressed_words(self):
+        with patch.object(server, 'OWNER_VOICE_REQUIRED', False), patch.object(server, '_transcribe', return_value=('unrelated background conversation', 0, 'test/cpu')), patch.object(server, 'log') as log:
+            await self.client.post('/api/transcribe?for=wake&q=accurate', content=self.pcm)
+        log.assert_not_called()
+
     async def test_cross_origin_enrollment_is_rejected(self):
         for route in ("/api/owner/prepare", "/api/owner/enroll"):
             r = await self.client.post(route, headers={"Origin": "https://example.com"}, json={})
@@ -263,7 +326,7 @@ class VoiceApiTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(len(self.owner.enroll.call_args.args[0]), count)
 
     async def test_wake_calls_never_skip_voice_verification(self):
-        for reason in ("not_enrolled", "not_owner", "unavailable", "too_short"):
+        for reason in ("not_enrolled", "not_owner", "unavailable"):
             self.owner.verify.return_value = (False, reason)
             with patch.object(server, "_transcribe") as decoder:
                 r = await self.client.post("/api/transcribe?for=wake&q=accurate", content=self.pcm)
@@ -271,6 +334,23 @@ class VoiceApiTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(r.json()["text"], "")
             self.assertEqual(r.json()["owner"], reason)
             decoder.assert_not_called()
+
+    async def test_short_name_can_only_wake_never_authorize_a_request(self):
+        self.owner.verify.return_value = (False, "too_short")
+        for purpose in ("wake", "request"):
+            for phrase in ("Axis", "Hey Axis", "Axis Axis"):
+                with patch.object(server, "_transcribe", return_value=(phrase, 0, "test/cpu")) as decoder:
+                    r = await self.client.post(f"/api/transcribe?for={purpose}&q=accurate", content=self.pcm)
+                self.assertEqual(r.json()["text"], "Axis")
+                self.assertTrue(r.json()["wake_only"])
+                self.assertEqual(r.json()["owner"], "too_short")
+                self.assertEqual(decoder.call_args.args[2], "Axis")
+                self.assertTrue(decoder.call_args.kwargs['wake_only'])
+            for phrase in ("Axis open YouTube", "what time is it", "", "hey"):
+                with patch.object(server, "_transcribe", return_value=(phrase, 0, "test/cpu")):
+                    r = await self.client.post(f"/api/transcribe?for={purpose}", content=self.pcm)
+                self.assertEqual(r.json()["text"], "")
+                self.assertFalse(r.json().get("wake_only", False))
 
     async def test_oversized_recording_is_rejected_before_speaker_check(self):
         r = await self.client.post("/api/transcribe", content=bytes(16000 * 2 * 41))
@@ -325,6 +405,7 @@ class DisplayReplyTests(unittest.IsolatedAsyncioTestCase):
 
 class AutoBrainTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
+        self.enterContext(patch.object(server, "memory", server.ObsidianMemory()))
         self.calls = []
         self.answers = {"groq": "Online answer.", "gemini": "Backup answer.", "claude": "Claude answer."}
         self.discovery = {}

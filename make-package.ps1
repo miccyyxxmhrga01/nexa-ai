@@ -1,6 +1,6 @@
 # Builds what you share with other Windows PCs, in dist\:
-#   NexaSetup.exe  the installer (recommended): double-click it, press Install, done
-#   Nexa.zip       the same app as a plain folder: unzip it and double-click start.bat
+#   AxisSetup.exe  the installer (recommended): double-click it, press Install, done
+#   Axis.zip       the same app as a plain folder: unzip it and double-click start.bat
 # Neither holds anything personal: no API keys, chats, logs, downloaded models or .venv.
 #
 #   powershell -ExecutionPolicy Bypass -File make-package.ps1
@@ -8,11 +8,11 @@
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
-$files = "server.py", "owner_voice.py", "nexa_config.example.py", "requirements.txt", "setup.ps1", "start.bat", "README.md", "static"
-$stage = Join-Path $PSScriptRoot "dist\Nexa"
-$zip = Join-Path $PSScriptRoot "dist\Nexa.zip"
+$files = "server.py", "owner_voice.py", "obsidian_memory.py", "notifications.ps1", "nexa_config.example.py", "requirements.txt", "setup.ps1", "start.bat", "README.md", "static"
+$stage = Join-Path $PSScriptRoot "dist\Axis"
+$zip = Join-Path $PSScriptRoot "dist\Axis.zip"
 $payload = Join-Path $PSScriptRoot "dist\payload.zip"
-$setupExe = Join-Path $PSScriptRoot "dist\NexaSetup.exe"
+$setupExe = Join-Path $PSScriptRoot "dist\AxisSetup.exe"
 
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
 New-Item -ItemType Directory -Force $stage | Out-Null
@@ -28,7 +28,7 @@ if ($leak) {
     exit 1
 }
 
-# The zip: an "Nexa" folder to unzip anywhere.
+# The zip: an "Axis" folder to unzip anywhere.
 if (Test-Path $zip) { Remove-Item -Force $zip }
 Compress-Archive -Path $stage -DestinationPath $zip
 
@@ -39,10 +39,10 @@ if (Test-Path $payload) { Remove-Item -Force $payload }
 Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $payload
 $csc = Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 if (-not (Test-Path $csc)) { $csc = Join-Path $env:WINDIR "Microsoft.NET\Framework\v4.0.30319\csc.exe" }
-& $csc /nologo /target:winexe /optimize+ "/out:$setupExe" /win32icon:static\nexa.ico /win32manifest:installer\app.manifest `
-    "/resource:$payload,payload.zip" "/resource:static\nexa-mark.png,logo.png" `
+& $csc /nologo /target:winexe /optimize+ "/out:$setupExe" /win32icon:static\axis.ico /win32manifest:installer\app.manifest `
+    "/resource:$payload,payload.zip" "/resource:static\axis-mark.png,logo.png" `
     /reference:System.dll /reference:System.Drawing.dll /reference:System.Windows.Forms.dll `
-    /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll installer\NexaSetup.cs
+    /reference:System.IO.Compression.dll /reference:System.IO.Compression.FileSystem.dll installer\AxisSetup.cs
 if ($LASTEXITCODE -ne 0) { Write-Host "Building the installer failed (see the messages above)." -ForegroundColor Red; exit 1 }
 Remove-Item -Force $payload
 Remove-Item -Recurse -Force $stage
@@ -50,4 +50,4 @@ Remove-Item -Recurse -Force $stage
 $exeKb = [math]::Round((Get-Item $setupExe).Length / 1KB)
 $zipKb = [math]::Round((Get-Item $zip).Length / 1KB)
 Write-Host "Built $setupExe ($exeKb KB) and $zip ($zipKb KB)." -ForegroundColor Green
-Write-Host "Share NexaSetup.exe: on the other PC, double-click it and press Install."
+Write-Host "Share AxisSetup.exe: on the other PC, double-click it and press Install."

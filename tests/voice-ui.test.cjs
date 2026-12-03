@@ -89,16 +89,31 @@ function replyContext(events) {
         ? { value: data.subarray(index, ++index), done: false } : { done: true } }) } };
     },
   });
-  vm.runInContext(section('function setVoiceState(', '/* ---------- "Hey Nexa"') +
+  vm.runInContext(section('function setVoiceState(', '/* ---------- "Hey Axis"') +
     '\nthis.ask = ask; this.stop = stopGeneration;', context);
   return { context, spoken, requests, modes, statuses, displays };
 }
 
-test('background requests accept HUD verbs immediately after Nexa', () => {
+test('background requests accept HUD verbs immediately after Axis', () => {
   const context = vm.createContext({});
   vm.runInContext(section('const GREETING_RE =', 'const wake =') + '\nthis.match = matchWake;', context);
   for (const command of ['hide the display', 'display the forecast', 'clear the screen', 'dismiss this panel', 'visualize the result', 'put that on screen']) {
-    assert.equal(context.match('Nexa ' + command).rest, command);
+    assert.equal(context.match('Axis ' + command).rest, command);
+  }
+});
+
+test('Axis wakes by name while mentions, coordinate axes, and the old name stay asleep', () => {
+  const context = vm.createContext({});
+  vm.runInContext(section('const GREETING_RE =', 'const wake =') + '\nthis.match = matchWake;', context);
+  for (const phrase of ['Axis', 'Hey Axis', 'AXIS!', 'Axis Axis', 'Hey Ax-is']) {
+    assert.equal(context.match(phrase)?.rest, '', phrase);
+  }
+  for (const phrase of ['Axis, open Chrome', 'Hey Axis, open Chrome', 'open Chrome, Axis', 'open Chrome Axis please']) {
+    assert.match(context.match(phrase)?.rest, /^open Chrome/, phrase);
+  }
+  for (const phrase of ['Nexa', 'Hey Nexa', 'I read about Axis today', 'rotate around the axis',
+    'show the x-axis', 'plot the y-axis', 'axis of symmetry']) {
+    assert.equal(context.match(phrase), null, phrase);
   }
 });
 
@@ -130,6 +145,19 @@ test('provider errors are spoken without retaining an unanswered turn', async ()
   assert.equal(statuses.at(-1), errors[0]);
   assert.equal(context.state.history.length, 0);
   assert.equal(context.state.busy, false);
+});
+
+test('private notifications are spoken without entering AI history or speech logs', async () => {
+  const { context, spoken, requests } = replyContext([{ private: true }, { t: 'Private reminder.' }]);
+  const logged = [];
+  context.report = (...args) => logged.push(args);
+  vm.runInContext(section('function reportSpeech(', '/**\n * mode "wake"') + '\nthis.logSpeech = reportSpeech;', context);
+  await context.ask('Read my notifications', { onSpeaking: text => context.logSpeech('', text) });
+  assert.deepEqual(spoken, ['Private reminder.']);
+  assert.equal(context.state.history.length, 0);
+  assert.equal(logged.some(([event]) => event === 'speech'), false);
+  await context.ask('Hello');
+  assert.deepEqual(requests[1].body.messages, [{ role: 'user', content: 'Hello' }]);
 });
 
 test('screen payloads cannot open the display during ordinary conversation', async () => {
@@ -172,7 +200,42 @@ test('an unavailable server gives a spoken recovery instruction', async () => {
   assert.equal(context.state.history.length, 0);
 });
 
-test('the complete app boots with the HUD hidden and the orb centered', async () => {
+test('Axis replaces a saved female voice with a male voice, including against an older server default', async () => {
+  const voices = [
+    { id: 'en_GB-alan-medium', label: 'Alan · male, calm (UK)' },
+    { id: 'en_GB-cori-high', label: 'Cori · female, soft (UK)' },
+    { id: 'en_US-ryan-medium', label: 'Ryan · male (US)' },
+  ];
+  for (const [saved, serverDefault, expected] of [
+    ['en_GB-cori-high', 'en_GB-alan-medium', 'en_US-ryan-medium'],
+    ['en_GB-cori-high', 'en_GB-cori-high', 'en_US-ryan-medium'],
+    ['en_GB-alan-medium', 'en_GB-alan-medium', 'en_US-ryan-medium'],
+    ['en_US-ryan-medium', 'en_GB-alan-medium', 'en_US-ryan-medium'],
+  ]) {
+    const preferences = [];
+    const context = vm.createContext({
+      state: { voice: saved }, savePref: (key, value) => preferences.push([key, value]),
+      fetch: async () => ({ json: async () => ({ voices, default: serverDefault }) }),
+    });
+    await vm.runInContext(section('async function loadVoices()', '/* Owner enrollment') + '\nloadVoices();', context);
+    assert.equal(context.state.voice, expected);
+    assert.deepEqual(preferences, [['voiceNexa', expected]]);
+  }
+});
+
+test('browser fallback prefers an installed male voice and excludes remote voices', () => {
+  const voices = [
+    { name: 'Microsoft Zira', lang: 'en-US', localService: true },
+    { name: 'George Online', lang: 'en-GB', localService: false },
+    { name: 'Microsoft David', lang: 'en-US', localService: true },
+  ];
+  const synthesis = { getVoices: () => voices, addEventListener() {} };
+  const context = vm.createContext({ window: { speechSynthesis: synthesis }, speechSynthesis: synthesis });
+  vm.runInContext(section('let fallbackVoice = null;', 'function cleanForSpeech(') + '\nthis.selected = fallbackVoice;', context);
+  assert.equal(context.selected.name, 'Microsoft David');
+});
+
+async function bootApp(enrolled = false, address = '', required = true) {
   const html = fs.readFileSync('static/index.html', 'utf8');
   const ids = [...html.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
   const events = new Map();
@@ -183,33 +246,98 @@ test('the complete app boots with the HUD hidden and the orb centered', async ()
     classList: { toggle() {} }, hidden: id === 'hud', dataset: {},
   }]));
   const context = vm.createContext({
-    document: { getElementById: id => { assert.ok(elements[id], `Missing element ${id}`); return elements[id]; }, addEventListener() {} },
+    document: {
+      getElementById: id => { assert.ok(elements[id], `Missing element ${id}`); return elements[id]; },
+      addEventListener: (type, callback) => events.set(`document:${type}`, callback),
+    },
     window: { devicePixelRatio: 1 }, navigator: { userAgent: 'test' },
     localStorage: { getItem: () => null, setItem() {} },
     matchMedia: () => ({ matches: false }), ResizeObserver: class { observe() {} },
     performance, requestAnimationFrame: () => 1, cancelAnimationFrame() {},
     setTimeout: () => 1, clearTimeout() {}, setInterval: () => 1, clearInterval() {},
     fetch: async url => ({ json: async () => url === '/api/status'
-      ? { tts_ready: false, owner: { enrolled: false }, ollama: false }
+      ? { tts_ready: false, owner: { enrolled, required }, ollama: false, memory: { address } }
       : { voices: [], default: '' } }),
   });
   vm.runInContext(fs.readFileSync('static/hud.js', 'utf8'), context);
   vm.runInContext(source, context);
+  vm.runInContext('mic.open = async () => {}; sfx.summon = () => {}; sfx.analyze = () => {}; sfx.heard = () => {};', context);
   await vm.runInContext('initialized', context);
+  await new Promise(resolve => setImmediate(resolve));
+  return { context, elements, events };
+}
+
+test('the complete app boots with the HUD hidden and the orb centered', async () => {
+  const { context, elements, events } = await bootApp();
   assert.equal(elements.hud.hidden, true);
   assert.equal(vm.runInContext('hud.open', context), false);
   assert.ok(events.has('orb:click'));
   assert.equal(vm.runInContext('orb.running', context), true);
   assert.equal(vm.runInContext('wake.enabled', context), true);
-  assert.equal(/<textarea|id="settings"|id="composer"/.test(html), false);
+  assert.equal(vm.runInContext('session.on', context), false);
+  assert.equal(/<textarea|id="settings"|id="composer"/.test(fs.readFileSync('static/index.html', 'utf8')), false);
+});
+
+test('an enrolled app waits for his name without requiring a click', async () => {
+  const { context } = await bootApp(true);
+  assert.equal(vm.runInContext('session.on', context), false);
+  assert.equal(vm.runInContext('wake.running', context), true);
+  assert.equal(vm.runInContext('mic.listeners.size', context), 1);
+  vm.runInContext('endSession();', context);
+  await vm.runInContext('refreshStatus()', context);
+  assert.equal(vm.runInContext('session.on', context), false);
+});
+
+test('natural mode listens and accepts an orb tap without requiring a voice profile', async () => {
+  const { context, events } = await bootApp(false, '', false);
+  assert.equal(vm.runInContext('wake.running', context), true);
+  assert.equal(vm.runInContext('requireOwner()', context), true);
+  events.get('orb:click')({});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(vm.runInContext('session.on', context), true);
+  assert.equal(vm.runInContext('ownerEnrollment.active', context), false);
+});
+
+test('the saved profile title is used when he acknowledges a wake call', async () => {
+  const { context } = await bootApp(true, 'Sir');
+  context.spoken = [];
+  await vm.runInContext('state.tts = true; sayLine = async text => spoken.push(text); acknowledge(() => true);', context);
+  assert.deepEqual(context.spoken, ['Yes, Sir?']);
+});
+
+test('the current profile title overrides an older automatic pitch-based title preference', async () => {
+  const context = vm.createContext({
+    state: { address: 'auto' }, ownerEnrollment: { active: false }, wake: { enabled: false },
+    voiceAllowed: () => false, loadPref: () => 'auto', report() {},
+    setTimeout: () => 1, clearTimeout() {},
+    fetch: async () => ({ json: async () => ({ tts_ready: false, memory: { address: 'Sir' }, owner: { enrolled: false } }) }),
+  });
+  await vm.runInContext(section('let statusTimer =', '/* ---------- How') + '\nrefreshStatus();', context);
+  assert.equal(context.state.address, 'Sir');
+});
+
+test('goodbye and Escape return an awake conversation to wake-only mode', async () => {
+  for (const stop of ['goodbye', 'Escape']) {
+    const { context, events } = await bootApp(true);
+    vm.runInContext('void startSession("live");', context);
+    await new Promise(resolve => setImmediate(resolve));
+    vm.runInContext('sayLine = async () => {};', context);
+    if (stop === 'goodbye') await vm.runInContext('handleRequest("goodbye", () => session.on)', context);
+    else events.get('document:keydown')({ key: 'Escape' });
+    await new Promise(resolve => setImmediate(resolve));
+    await vm.runInContext('refreshStatus()', context);
+    assert.equal(vm.runInContext('session.on', context), false);
+    assert.equal(vm.runInContext('wake.enabled && wake.running', context), true);
+  }
 });
 
 function enrollmentContext(record) {
-  const requests = [], spoken = [];
+  const requests = [], spoken = [], sessions = [];
   const context = vm.createContext({
     state: { owner: { enrolled: false, ready: false } },
     wake: { enabled: true, generation: 0 }, orb: { setLevel() {} },
     endSession() {}, stopSpeaking() {}, wakeLoop() {}, setOrb() {}, report() {},
+    startSession: async mode => sessions.push(mode),
     sayLine: async text => spoken.push(text),
     Listener: class {
       constructor() { this.result = record ? record(context) : Promise.resolve(new Int16Array(64000)); }
@@ -223,11 +351,11 @@ function enrollmentContext(record) {
   });
   vm.runInContext(section('const OWNER_PROMPT =', 'async function activateOrb(') +
     '\nthis.enroll = enrollOwner; this.cancel = cancelEnrollment; this.enrollment = ownerEnrollment;', context);
-  return { context, requests, spoken };
+  return { context, requests, spoken, sessions };
 }
 
 test('spoken setup records one sentence and discards it after saving', async () => {
-  const { context, requests, spoken } = enrollmentContext();
+  const { context, requests, spoken, sessions } = enrollmentContext();
   await context.enroll();
   assert.equal(requests.length, 2);
   assert.equal(JSON.parse(requests[1].options.body).samples.length, 1);
@@ -236,6 +364,7 @@ test('spoken setup records one sentence and discards it after saving', async () 
   assert.equal(context.enrollment.active, false);
   assert.equal(spoken.filter(text => text.startsWith('Repeat this once, then pause.')).length, 1);
   assert.equal(spoken.length, 2); // one prompt, one confirmation
+  assert.deepEqual(sessions, []);
 });
 
 test('enrollment does not record or prompt again for an existing profile', async () => {
@@ -244,6 +373,20 @@ test('enrollment does not record or prompt again for an existing profile', async
   await context.enroll();
   assert.equal(requests.length, 0);
   assert.equal(spoken.length, 0);
+});
+
+test('explicit voice recalibration replaces only a successfully recorded profile', async () => {
+  const { context, requests, spoken } = enrollmentContext();
+  context.state.owner.enrolled = true;
+  await context.enroll(true);
+  assert.equal(requests.length, 2);
+  assert.equal(context.state.owner.enrolled, true);
+  assert.equal(spoken.length, 2);
+  const failed = enrollmentContext(() => Promise.resolve(null));
+  failed.context.state.owner.enrolled = true;
+  await failed.context.enroll(true);
+  assert.equal(failed.requests.length, 1);
+  assert.equal(failed.context.state.owner.enrolled, true);
 });
 
 test('failed or incomplete setup never saves a profile and can be retried', async () => {
@@ -289,7 +432,7 @@ function wakeContext(heard) {
 }
 
 test('a verified name call wakes a session that listens for a separate request', async () => {
-  const { context, sessions } = wakeContext({ text: 'Nexa', owner: 'matched' });
+  const { context, sessions } = wakeContext({ text: 'Axis', owner: 'matched' });
   await context.check(new Int16Array(32000));
   assert.equal(sessions.length, 1);
   assert.equal(sessions[0].mode, 'wake');
@@ -299,9 +442,61 @@ test('a verified name call wakes a session that listens for a separate request',
 
 test('an unverified voice cannot wake a session even if a name appears in the response', async () => {
   for (const owner of ['not_owner', 'not_enrolled', 'too_short', 'unavailable']) {
-    const { context, sessions } = wakeContext({ text: 'Nexa, open YouTube', owner });
+    const { context, sessions } = wakeContext({ text: 'Axis, open YouTube', owner });
     await context.check(new Int16Array(32000));
     assert.equal(sessions.length, 0);
+  }
+});
+
+test('natural mode wakes on his name and omits unrelated speech from logs', async () => {
+  const awake = wakeContext({ text: 'Hey Axis, open Chrome', owner: 'not_required' });
+  await awake.context.check(new Int16Array(16000));
+  assert.equal(awake.sessions[0].command, 'open Chrome');
+  const idle = wakeContext({ text: 'unrelated background conversation', owner: 'not_required' });
+  const logs = [];
+  idle.context.report = (event, data) => logs.push(data);
+  await idle.context.check(new Int16Array(16000));
+  assert.equal(idle.sessions.length, 0);
+  assert.equal(logs.some(data => data.text), false);
+});
+
+test('a short name-only call can wake her but cannot carry an unverified command', async () => {
+  const { context, sessions } = wakeContext({ text: 'Hey Axis', owner: 'too_short', wakeOnly: true });
+  await context.check(new Int16Array(16000));
+  assert.equal(sessions.length, 1);
+  assert.equal(sessions[0].command, '');
+  const rejected = wakeContext({ text: 'Axis open YouTube', owner: 'too_short', wakeOnly: true });
+  await rejected.context.check(new Int16Array(16000));
+  assert.equal(rejected.sessions.length, 0);
+});
+
+test('automatic and voice-woken conversations accept follow-ups until goodbye', async () => {
+  for (const [mode, command] of [['live', ''], ['wake', 'What time is it?'], ['wake', '']]) {
+    const requests = ['And tomorrow?', 'goodbye'], handled = [], idleLimits = [];
+    let acknowledgements = 0;
+    const context = vm.createContext({
+      session: { on: false, id: 0 }, state: { busy: false, hearing: 'accurate' },
+      ownerEnrollment: { active: false }, wake: {}, requireOwner: () => true,
+      stopGeneration() {}, orb: { pulse() {} }, sfx: { summon() {} },
+      setOrb() {}, reportSpeech() {}, report() {},
+      acknowledge: async () => acknowledgements++,
+      listenForRequest: async (alive, limit) => {
+        idleLimits.push(limit);
+        assert.ok(requests.length, 'Conversation must stop after goodbye');
+        return requests.shift();
+      },
+      handleRequest: async request => {
+        handled.push(request);
+        if (request === 'goodbye') { context.session.on = false; context.session.id++; }
+      },
+      endSession() { context.session.on = false; context.session.id++; },
+    });
+    vm.runInContext(section('async function startSession(', '/** A rejected accurate reading') + '\nthis.start = startSession;', context);
+    await context.start(mode, { command });
+    assert.deepEqual(handled, command ? [command, 'And tomorrow?', 'goodbye'] : ['And tomorrow?', 'goodbye']);
+    assert.equal(acknowledgements, mode === 'wake' && !command ? 1 : 0);
+    assert.equal(context.session.on, false);
+    assert.ok(idleLimits.every(limit => limit === Infinity));
   }
 });
 
@@ -316,6 +511,7 @@ async function listenerContext(options = {}) {
     mic, speaking: { count: 0, quietUntil: 0 },
     performance: { now: () => wallTime },
     toPcm16: chunks => new Int16Array(chunks.reduce((n, c) => n + c.length, 0)),
+    AbortSignal, fetch: async () => ({ ok: false, status: 404 }),
   });
   vm.runInContext(section('class Listener {', '/**\n * The phrase as 16 kHz') + '\nthis.Listener = Listener;', context);
   const listener = new context.Listener(options);
@@ -347,6 +543,60 @@ test('quiet words after a loud onset are still captured', async () => {
   assert.equal(listener.done, false);
   feed(0.0001, 19);
   assert.equal((await listener.result).length, 48 * 1600);
+});
+
+test('steady room noise cannot keep a completed short request recording for 35 seconds', async () => {
+  const { listener, feed, context } = await listenerContext();
+  context.fetch = async () => ({ ok: true, json: async () => ({ speech_samples: 12800, last_speech_end: 12800 }) });
+  feed(0.03, 8); feed(0.004, 18);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(listener.done, false);
+  feed(0.004, 12);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(listener.done, true);
+  const pcm = await listener.result;
+  assert.equal(pcm.truncated, false);
+  assert.ok(pcm.length < 16000 * 5);
+});
+
+test('noise without any detected speech resets capture instead of producing a request', async () => {
+  const { listener, feed, context } = await listenerContext();
+  context.fetch = async () => ({ ok: true, json: async () => ({ speech_samples: 0, last_speech_end: 0 }) });
+  feed(0.006, 27);
+  await new Promise(resolve => setImmediate(resolve));
+  feed(0.006, 12);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(listener.done, false);
+  assert.equal(listener.heardSpeech, false);
+  assert.ok(listener.chunks.length < 10);
+});
+
+test('a delayed speech check cannot finish a capture reset by Axis playback', async () => {
+  const { listener, feed, context } = await listenerContext();
+  let finishCheck;
+  context.fetch = () => new Promise(resolve => { finishCheck = resolve; });
+  feed(0.03, 8); feed(0.004, 22);
+  assert.ok(finishCheck);
+  context.speaking.count = 1;
+  feed(0.2);
+  finishCheck({ ok: true, json: async () => ({ speech_samples: 8000, last_speech_end: 8000 }) });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(listener.done, false);
+  assert.equal(listener.chunks.length, 0);
+});
+
+test('ongoing speech and invalid detector results never authorize an early stop', async () => {
+  const { listener, feed, context } = await listenerContext();
+  context.fetch = async (url, options) => ({ ok: true, json: async () => ({
+    speech_samples: options.body.byteLength / 2, last_speech_end: options.body.byteLength / 2,
+  }) });
+  feed(0.03, 30);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(listener.done, false);
+  context.fetch = async () => ({ ok: true, json: async () => ({ speech_samples: 999999, last_speech_end: -1 }) });
+  feed(0.03, 15);
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(listener.done, false);
 });
 
 test('delayed background callbacks do not cut off speech or manufacture idle time', async () => {
@@ -381,7 +631,7 @@ test('joining a greeting cannot lose an incomplete recording marker', () => {
   assert.equal(context.join(greeting, new Int16Array(40 * 16000)).truncated, true);
 });
 
-test('Nexa speech and its echo are excluded from the next recording', async () => {
+test('Axis speech and its echo are excluded from the next recording', async () => {
   const { listener, feed, context } = await listenerContext();
   feed(0.03, 4);
   context.speaking.count = 1;
@@ -413,4 +663,31 @@ test('a repeat request keeps a wake session listening until a complete turn is h
   assert.equal(await context.listen(() => true, 8000), 'What time is it?');
   assert.equal(recordings, 2);
   assert.equal(spoken.length, 1);
+});
+
+test('natural mode accepts Open Chrome without a speaker-length prompt', async () => {
+  const context = vm.createContext({
+    session: { listener: null }, state: { hearing: 'accurate' }, orb: { setLevel() {} },
+    Listener: class { constructor() { this.result = Promise.resolve(new Int16Array(16000)); } },
+    setOrb() {}, reportSpeech() {}, noteVoice() {}, matchWake: () => null,
+    transcribe: async () => ({ text: 'Open Chrome', owner: 'not_required' }),
+    sayLine: async () => assert.fail('A short command must not ask for a longer sentence'),
+  });
+  vm.runInContext(section('async function listenForRequest(', 'async function handleRequest(') + '\nthis.listen = listenForRequest;', context);
+  assert.equal(await context.listen(() => true, Infinity), 'Open Chrome');
+});
+
+test('a recording too short to verify explains the voice check and keeps listening', async () => {
+  const requests = [{ text: '', owner: 'too_short' }, { text: 'What time is it?', owner: 'matched' }];
+  const spoken = [];
+  const context = vm.createContext({
+    session: { listener: null }, state: { hearing: 'accurate' }, orb: { setLevel() {} },
+    Listener: class { constructor() { this.result = Promise.resolve(new Int16Array(16000)); } },
+    setOrb() {}, reportSpeech() {}, noteVoice() {}, matchWake: () => null,
+    ownerMessage: () => 'That recording was too short to verify your voice. Please try a slightly longer phrase.',
+    transcribe: async () => requests.shift(), sayLine: async text => spoken.push(text),
+  });
+  vm.runInContext(section('async function listenForRequest(', 'async function handleRequest(') + '\nthis.listen = listenForRequest;', context);
+  assert.equal(await context.listen(() => true, Infinity), 'What time is it?');
+  assert.deepEqual(spoken, ['That recording was too short to verify your voice. Please try a slightly longer phrase.']);
 });

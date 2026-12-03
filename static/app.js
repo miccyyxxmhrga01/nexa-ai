@@ -10,12 +10,12 @@ const state = {
   abort: null,        // AbortController for the reply being generated
   speaker: null,      // SentenceSpeaker for the reply being read aloud
   web: loadPref("web", true),
-  tts: false,         // Nexa's own voice (Piper) is installed on the server
+  tts: false,         // Axis's own voice (Piper) is installed on the server
   voice: loadPref("voiceNexa", ""),
   style: "natural", // Expressive delivery for the requested casual conversation style.
   echo: loadPref("echo", 1),
   sfx: loadPref("sfx", true), // anime-style sound effects
-  hearing: loadPref("hearing", "accurate"), // "accurate" re-reads phrases meant for her with a bigger model
+  hearing: loadPref("hearing", "accurate"), // "accurate" re-reads phrases meant for him with a bigger model
   address: loadPref("address", "none"),      // Casual by default; keep an explicitly saved title.
   addressName: loadPref("addressName", ""),
   voiceGuess: "",                            // Auto mode's latest guess: "Sir", "Ma'am" or ""
@@ -26,7 +26,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function loadPref(key, fallback) {
   try {
-    // Settings saved before she was renamed Nexa are kept under her first name, Ciel.
+    // Keep the original storage keys so existing settings survive renames.
     const v = localStorage.getItem("nexa." + key) ?? localStorage.getItem("ciel." + key);
     return v === null ? fallback : JSON.parse(v);
   } catch { return fallback; }
@@ -52,8 +52,9 @@ async function refreshStatus() {
   try {
     const result = await (await fetch("/api/status")).json();
     state.tts = result.tts_ready;
+    if (result.memory?.address) state.address = result.memory.address;
     if (!ownerEnrollment.active) state.owner = result.owner || { enrolled: false, ready: false };
-    if (state.owner.enrolled && wake.enabled) wakeLoop();
+    if (voiceAllowed() && wake.enabled) wakeLoop();
     if (state.tts && !linesWarmed) { linesWarmed = true; warmLines(); }
     loading = result.ollama && !result.model_ready;
   } catch { report("server-unavailable"); }
@@ -61,9 +62,9 @@ async function refreshStatus() {
   statusTimer = setTimeout(refreshStatus, loading ? 2000 : 10000);
 }
 
-/* ---------- How she addresses you: Sir, Ma'am, Master, a name, or nothing ---------- */
+/* ---------- How he addresses you: Sir, Ma'am, Master, a name, or nothing ---------- */
 
-/** The title to use right now. In Auto it's the latest guess from the voice ("" until she hears you). */
+/** The title to use right now. In Auto it's the latest guess from the voice ("" until he hears you). */
 function addressWord() {
   const mode = state.address;
   if (mode === "auto") return state.voiceGuess;
@@ -74,8 +75,8 @@ function addressWord() {
 const titled = (start, end) => (addressWord() ? `${start}, ${addressWord()}${end}` : `${start}${end}`);
 
 /**
- * Auto mode: guess from the pitch of the voice speaking to her. Typical men speak
- * around 85–155 Hz and women around 165–255 Hz; in between she uses no title.
+ * Auto mode: guess from the pitch of the voice speaking to him. Typical men speak
+ * around 85–155 Hz and women around 165–255 Hz; in between he uses no title.
  */
 function noteVoice(pitch) {
   if (state.address !== "auto" || !pitch) return;
@@ -114,14 +115,14 @@ async function whenRunning(ctx) {
   ctx.resume().catch(() => {});
   await sleep(250);
   while (ctx.state !== "running") {
-    // Nexa's own window allows sound right away; a normal browser tab needs a click.
+    // Axis's own window allows sound right away; a normal browser tab needs a click.
     report("waiting-for-click", { ctx: ctx.state });
     await userGesture();
     await ctx.resume().catch(() => {});
   }
 }
 
-/* ---------- Nexa's voice: offline neural TTS through an "inner voice" effect ---------- */
+/* ---------- Axis's voice: offline neural TTS through an "inner voice" effect ---------- */
 
 const ECHO_LEVELS = [[0, 0], [0.28, 0.2], [0.42, 0.4]]; // [shimmer, echo] for Off/Subtle/Strong
 
@@ -180,14 +181,14 @@ const audio = {
     this.echoLevel.gain.value = echo;
   },
 
-  /** The last ~20 ms of Nexa's voice (drives the orb's waveform). */
+  /** The last ~20 ms of Axis's voice (drives the orb's waveform). */
   wave() {
     if (!this.analyser) return null;
     this.analyser.getFloatTimeDomainData(this.data);
     return this.data;
   },
 
-  /** Loudness of what Nexa is saying right now, 0..1. */
+  /** Loudness of what Axis is saying right now, 0..1. */
   level() {
     const d = this.wave();
     if (!d) return 0;
@@ -241,7 +242,7 @@ function impulse(ctx, seconds, decay) {
 const sfx = {
   bus: null, white: null, analyzing: 0,
 
-  /** The effects' own output, with a long reverb so they ring like her inner world. Null when off. */
+  /** The effects' own output, with a long reverb so they ring like his inner world. Null when off. */
   out() {
     const ctx = audio.init();
     if (!state.sfx || ctx.state !== "running") return null;
@@ -325,7 +326,7 @@ const sfx = {
     this.tone(2093, 0.085, 0.25, 0.09);
   },
 
-  /** Just before Nexa speaks: a crystalline "message" chime. True if it played. */
+  /** Just before Axis speaks: a crystalline "message" chime. True if it played. */
   notice() {
     const played = [880, 1318.5, 1760, 2637].map((f, i) => this.bell(f, i * 0.055, { dur: 1.4 - i * 0.15, vol: 0.07 }));
     this.whoosh(0, 0.5, 0.025, 3000, 9000, 3);
@@ -381,20 +382,20 @@ function synthesize(text) {
   return clip;
 }
 function warmLines() {
-  // Prepare her short replies so they play the instant she hears "Hey Nexa".
+  // Prepare his short replies so they play the instant he hears "Hey Axis".
   if (state.tts) {
-    // Every title she might use right after hearing her name.
+    // Every title he might use right after hearing his name.
     const titles = state.address === "auto" ? ["Sir", "Ma'am", ""] : [addressWord()];
     const lines = titles.flatMap((t) => [t ? `Yes, ${t}?` : "Yes?", t ? `Talk to you later, ${t}.` : "Talk to you later."]);
     [...lines, "Got it."].forEach((line) => synthesize(line).catch(() => {}));
   }
 }
 
-// Fallback when Nexa's voice isn't installed: Windows' built-in offline voices.
+// Fallback when Axis's voice isn't installed: Windows' built-in offline voices.
 let fallbackVoice = null;
 function pickFallbackVoice() {
   const local = speechSynthesis.getVoices().filter((v) => v.localService);
-  fallbackVoice = local.find((v) => /zira|aria|jenny|hazel|susan/i.test(v.name))
+  fallbackVoice = local.find((v) => /george|david|mark|guy|ryan/i.test(v.name))
     || local.find((v) => v.lang.startsWith("en")) || local[0] || null;
 }
 if ("speechSynthesis" in window) {
@@ -472,7 +473,7 @@ class SentenceSpeaker {
       const u = new SpeechSynthesisUtterance(text);
       let started = false, finished = false;
       if (fallbackVoice) { u.voice = fallbackVoice; u.lang = fallbackVoice.lang; }
-      u.rate = 0.95;
+      u.rate = 1.08;
       u.onstart = () => {
         if (finished || this.cancelled) return;
         started = true;
@@ -516,7 +517,7 @@ function stopSpeaking() {
   state.speaker = null;
 }
 
-/** Says a fixed line in Nexa's voice and waits until it has been spoken. */
+/** Says a fixed line in Axis's voice and waits until it has been spoken. */
 async function sayLine(text, onstart, { chime = true } = {}) {
   stopSpeaking();
   const sp = state.speaker = new SentenceSpeaker({ chime });
@@ -608,6 +609,10 @@ class Listener {
     Object.assign(this, { onLevel, maxIdleMs, endSilenceMs, minVoicedMs, maxSpeechMs });
     this.chunks = [];
     this.done = false;
+    this.capture = 0;
+    this.checkingSpeech = false;
+    this.nextSpeechCheck = 0;
+    this.heardSpeech = false;
     this.result = new Promise((resolve, reject) => { this.resolve = resolve; this.reject = reject; });
     this.begin();
   }
@@ -625,12 +630,18 @@ class Listener {
     const preRoll = Math.ceil(600 / (4096 / rate * 1000)); // keep ~0.6 s before speech starts
     // Measure recorded samples: delayed browser callbacks must not manufacture a pause.
     let elapsed = 0, speechAt = null, lastVoice = 0, voiced = 0;
+    this.resetCapture = () => {
+      this.chunks = [];
+      speechAt = null;
+      lastVoice = voiced = 0;
+      this.heardSpeech = false;
+      this.capture++;
+    };
 
     this.handler = (data, rms) => {
-      // A recording that starts during a reply must never contain Nexa's own voice.
+      // A recording that starts during a reply must never contain Axis's own voice.
       if (speaking.count || performance.now() < speaking.quietUntil) {
-        this.chunks = [];
-        speechAt = null;
+        this.resetCapture();
         elapsed = lastVoice = voiced = 0;
         this.onLevel?.(0);
         return;
@@ -653,18 +664,50 @@ class Listener {
       // A loud first word must not hide a softly spoken end of the sentence.
       if (rms > Math.max(0.002, mic.noise * 1.5)) { lastVoice = now; voiced += chunkMs; }
       if (now - lastVoice > this.endSilenceMs) {
-        if (voiced < this.minVoicedMs) { speechAt = null; voiced = 0; return; } // a click or cough
+        if (voiced < this.minVoicedMs) { this.resetCapture(); return; } // a click or cough
         this.stop();
       } else if (now - speechAt > this.maxSpeechMs) {
         this.stop({ truncated: true });
+      } else if (now - speechAt > this.endSilenceMs + this.minVoicedMs && now >= this.nextSpeechCheck) {
+        this.checkEnd(now, chunkMs);
       }
     };
     mic.add(this.handler);
   }
 
+  /** RMS can stay high in room noise; confirm the pause with the local speech detector. */
+  async checkEnd(now, chunkMs) {
+    if (this.checkingSpeech || this.vadUnavailable) return;
+    this.checkingSpeech = true;
+    this.nextSpeechCheck = now + 1000;
+    const capture = this.capture, chunks = this.chunks.slice();
+    const pcm = toPcm16(chunks.slice(-Math.ceil(4000 / chunkMs)), mic.rate);
+    try {
+      const response = await fetch("/api/vad", {
+        method: "POST", headers: { "Content-Type": "application/octet-stream" },
+        body: pcm.buffer, signal: AbortSignal.timeout(3000),
+      });
+      if (response.status === 404) this.vadUnavailable = true; // older server; retain the RMS fallback
+      if (!response.ok) return;
+      const result = await response.json();
+      if (this.done || capture !== this.capture) return;
+      if (!Number.isFinite(result.speech_samples) || !Number.isFinite(result.last_speech_end)
+          || result.speech_samples < 0 || result.speech_samples > pcm.length
+          || result.last_speech_end < 0 || result.last_speech_end > pcm.length) return;
+      if (result.speech_samples >= this.minVoicedMs * 16) this.heardSpeech = true;
+      if (this.heardSpeech && pcm.length - result.last_speech_end >= this.endSilenceMs * 16) {
+        this.stop({ chunks }); // only the analyzed, completed turn; never append unanalyzed speech
+      } else if (!this.heardSpeech && pcm.length >= 16000 * 3) {
+        this.resetCapture();
+        if (now >= this.maxIdleMs) this.cancel();
+      }
+    } catch { /* microphone timing still has its RMS fallback */ }
+    finally { this.checkingSpeech = false; }
+  }
+
   /** Finish now and keep what was heard. */
-  stop({ truncated = false } = {}) {
-    const pcm = toPcm16(this.chunks, mic.rate);
+  stop({ truncated = false, chunks = this.chunks } = {}) {
+    const pcm = toPcm16(chunks, mic.rate);
     pcm.truncated = truncated;
     this.finish(pcm);
   }
@@ -714,7 +757,7 @@ function toPcm16(chunks, rate) {
 }
 
 /**
- * quality "fast" checks phrases for her name; "accurate" re-reads phrases meant for her.
+ * quality "fast" checks phrases for his name; "accurate" re-reads phrases meant for him.
  * purpose ("wake", "request", "mic"…) only labels the server's log line.
  */
 async function transcribe(pcm, purpose = "", quality = "fast") {
@@ -727,7 +770,7 @@ async function transcribe(pcm, purpose = "", quality = "fast") {
   });
   if (!r.ok) throw new Error("transcribe failed");
   const res = await r.json();
-  return { text: res.text || "", pitch: res.pitch || null, retry: !!res.retry, owner: res.owner || "", reason: res.reason || "" };
+  return { text: res.text || "", pitch: res.pitch || null, retry: !!res.retry, owner: res.owner || "", reason: res.reason || "", wakeOnly: !!res.wake_only };
 }
 
 /* ---------- Drawing helpers for the orb ---------- */
@@ -884,7 +927,7 @@ class Orb {
     const ice = mixColor([116, 212, 185], AQUA, listen * 0.5);
     g.clearRect(0, 0, W, H);
     if (this.world) {
-      g.fillStyle = '#111c1a';
+      g.fillStyle = '#000000';
       g.fillRect(0, 0, W, H);
     }
     const pulseLight = this.pulses.reduce((sum, pulse) => sum + pulse.strength * (1 - pulse.age / 1.6), 0);
@@ -1027,6 +1070,7 @@ function setBusy(busy) { state.busy = busy; }
 async function ask(text, { display = false, onSpeaking, onStatus, onError } = {}) {
   text = text.trim();
   if (!text || state.busy) return "";
+  state.privateReply = false;
   const displayGeneration = display ? hud.begin(text) : 0;
   stopSpeaking();
   state.history.push({ role: "user", content: text });
@@ -1065,6 +1109,7 @@ async function ask(text, { display = false, onSpeaking, onStatus, onError } = {}
         buf = buf.slice(nl + 1);
         if (!line.trim()) continue;
         const ev = JSON.parse(line);
+        if (ev.private) state.privateReply = true;
         if (ev.error) { error = ev.error; continue; }
         if (ev.status) {
           setVoiceState(ev.status);
@@ -1084,10 +1129,11 @@ async function ask(text, { display = false, onSpeaking, onStatus, onError } = {}
       if (done) break;
     }
   } catch (e) {
-    if (!ctrl.signal.aborted) error = "Couldn't reach Nexa's server. Check that it's running and try again.";
+    if (!ctrl.signal.aborted) error = "Couldn't reach Axis's server. Check that it's running and try again.";
   }
 
-  if (reply || screenReply) state.history.push({ role: "assistant", content: screenReply || reply, sources });
+  if (state.privateReply) state.history.pop();
+  else if (reply || screenReply) state.history.push({ role: "assistant", content: screenReply || reply, sources });
   else state.history.pop();
   if (error && !ctrl.signal.aborted) {
     if (display) hud.error(error, displayGeneration);
@@ -1118,40 +1164,39 @@ function stopGeneration() {
   stopSpeaking();
 }
 
-/* ---------- "Hey Nexa" wake word ---------- */
+/* ---------- "Hey Axis" wake word ---------- */
 
-// Background listening needs her name, and it only counts when it's said *to* her:
-// after a greeting ("Hey Nexa"), at the start ("Nexa, ..." / "Nexa open Word"), or at the
-// end ("..., Nexa?" / "turn up the volume Nexa"). "I read about Nexa today" never wakes her.
+// Background listening needs his name, and it only counts when it's said *to* him:
+// after a greeting ("Hey Axis"), at the start ("Axis, ..." / "Axis open Word"), or at the
+// end ("..., Axis?" / "turn up the volume Axis"). "I read about Axis today" never wakes him.
 const GREETING_RE = /^(?:he+y+|hi+|ha+y|hei|hel+o|ok(?:ay)?|oi|yo|a|ay|eh)$/i;
 const END_RE = /^(?:ok(?:ay)?[\s,]*)?(?:stop|goodbye|good bye|bye(?: bye)?|that'?s all|that is all|never ?mind|cancel|dismiss(?:ed)?|go to sleep|thank you,? that'?s all)[\s.!]*$/i;
-// Words that start a request right after her name ("Nexa what time is it", "Nexa open Word").
+// Words that start a request right after his name ("Axis what time is it", "Axis open Word").
 const LEAD_RE = /^(?:what'?s?|who'?s?|how|when|where|why|which|can|could|would|will|should|please|tell|open|play|search|set|turn|show|display|hide|clear|dismiss|visuali[sz]e|put|bring|give|find|read|remind|call|help|i|are|do|does|did|stop|start|make|write|explain|translate|check|close|launch|run|go|pause|resume|skip|next|mute|unmute|lock|volume|increase|decrease|raise|lower|switch|shut|restart|look|google|say|define|calculate|convert)$/i;
-// Words that make her name part of a sentence about her rather than a call ("about Nexa", "buy a Nexa").
+// Words that make his name part of a sentence about him rather than a call ("about Axis", "buy an Axis").
 const MENTION_RE = /^(?:about|to|with|from|of|for|by|at|on|in|into|the|a|an|this|that|my|your|our|their|his|her|called|named|like|than|and|or|is|was|meet|use|using)$/i;
-// Polite words that may follow her name at the end ("open Spotify Nexa please").
+// Polite words that may follow his name at the end ("open Spotify Axis please").
 const POLITE_RE = /^(?:please|thanks|thank|you|now)$/i;
-// Her name, and the spellings Whisper may write for it with different accents ("Nexxa", "Neksa").
-const isName = (word) => /^(?:nexa|nexxa|neksa|nexah|nexar|nexia)(?:'?s)?$/i.test(word);
-// "Nex-a" / "Neks a" -> "Nexa" (but not "Next, a", which is a real phrase).
-const joinName = (text) => text.replace(/\bne(?:x|ks)[\s-]+a(h?)\b/gi, "Nexa$1");
+const isName = (word) => /^axis(?:'?s)?$/i.test(word);
+// Join a split transcription of the name, such as "Ax-is".
+const joinName = (text) => text.replace(/\bax[\s-]+is\b/gi, "Axis");
 const isGreetingOnly = (text) => { const w = text.match(/[A-Za-z']+/g); return w?.length === 1 && GREETING_RE.test(w[0]); };
 
 /**
- * Nexa answers when she is spoken to by name. Returns what to answer, or null:
- *   "Hey Nexa, what time is it?" / "Nexa, what time is it?" -> { rest: "what time is it?" }
- *   "Hey Nexa" / "Nexa?"                                    -> { rest: "" } (she says "Yes, Sir?")
- *   "What time is it, Nexa?" / "open Spotify Nexa please"     -> { rest: "What time is it?" } / { rest: "open Spotify please" }
+ * Axis answers when he is spoken to by name. Returns what to answer, or null:
+ *   "Hey Axis, what time is it?" / "Axis, what time is it?" -> { rest: "what time is it?" }
+ *   "Hey Axis" / "Axis?"                                    -> { rest: "" } (he says "Yes, Sir?")
+ *   "What time is it, Axis?" / "open Spotify Axis please"     -> { rest: "What time is it?" } / { rest: "open Spotify please" }
  */
 function matchWake(text) {
   text = joinName(text);
   const words = [...text.matchAll(/[A-Za-z']+/g)];
-  // Only her name, maybe said more than once ("Nexa… Nexa!"): she answers "Yes, Sir?" and
+  // Only his name, maybe said more than once ("Axis… Axis!"): he answers "Yes, Sir?" and
   // listens for the request.
   if (words.some((w) => isName(w[0])) && words.every((w) => isName(w[0]) || GREETING_RE.test(w[0]))) return { rest: "" };
   const after = (w) => text.slice(w.index + w[0].length).replace(/^[\s,.!?;:-]+/, "").trim();
   // After a greeting. "A", "ay" and "eh" (how Whisper often writes "Hey") count only at the start,
-  // so "I'd buy a Nexa" isn't a call.
+  // so "I'd buy an Axis" isn't a call.
   for (let i = 0; i + 1 < words.length; i++) {
     if (GREETING_RE.test(words[i][0]) && isName(words[i + 1][0]) && (i === 0 || !/^(?:a|ay|eh)$/i.test(words[i][0]))) {
       return { rest: after(words[i + 1]) };
@@ -1162,11 +1207,12 @@ function matchWake(text) {
     if (!tail.trim() || /^[,.!?-]/.test(tail) || (words[1] && LEAD_RE.test(words[1][0]))) return { rest: after(words[0]) };
   }
   // At the end, maybe followed by "please" or "thanks". Without a comma before it, the word before
-  // must not make it a mention ("talking about Nexa").
+  // must not make it a mention ("talking about Axis").
   let k = words.length - 1;
   while (k > 0 && POLITE_RE.test(words[k][0])) k--;
   if (k > 0 && isName(words[k][0])) {
     const before = text.slice(0, words[k].index);
+    if (/\b[xyz]-\s*$/i.test(before)) return null;
     if (/,\s*$/.test(before) || !MENTION_RE.test(words[k - 1][0])) {
       const request = before.replace(/[\s,]+$/, "");
       const tail = text.slice(words[k].index + words[k][0].length).replace(/^[\s,]+/, "").trim();
@@ -1202,13 +1248,13 @@ function setWake(on) {
   else wake.listener?.cancel();
 }
 
-/** Listens in the background, phrase by phrase; answers only phrases with her name. */
+/** Listens in the background, phrase by phrase; answers only phrases with his name. */
 async function wakeLoop() {
   if (wake.running) return;
   wake.running = true;
   try {
-    while (wake.enabled && state.owner.enrolled && !ownerEnrollment.active && !session.on) {
-      // Allow a natural pause after her name and enough time for the complete request.
+    while (wake.enabled && voiceAllowed() && !ownerEnrollment.active && !session.on) {
+      // Allow a natural pause after his name and enough time for the complete request.
       const listener = wake.listener = new Listener({
         onLevel: setWakeLevel, endSilenceMs: 1800, minVoicedMs: 350, maxSpeechMs: 35000,
       });
@@ -1223,11 +1269,11 @@ async function wakeLoop() {
         return;
       }
       wake.listener = null;
-      // Skip phrases heard while Nexa is talking or a conversation is active.
+      // Skip phrases heard while Axis is talking or a conversation is active.
       if (!pcm || !wake.enabled || session.on || state.speaker) continue;
       // In constant chatter (TV, a call), don't build a backlog of phrases to check.
       if (wake.checking >= 2) { report("wake-skip", { reason: "busy" }); continue; }
-      // "Hey" … pause … "Nexa": hear both together, so her name isn't a lone word without context.
+      // "Hey" … pause … "Axis": hear both together, so his name isn't a lone word without context.
       if (wake.greeting && performance.now() - wake.greeting.at < 5000) pcm = joinPcm(wake.greeting.pcm, pcm);
       wake.greeting = null;
       checkWakePhrase(pcm); // transcribe in the background and keep listening meanwhile
@@ -1240,22 +1286,22 @@ async function wakeLoop() {
 
 async function checkWakePhrase(pcm) {
   const generation = wake.generation;
-  let text = "", pitch = null, owner = "";
+  let text = "", pitch = null, owner = "", wakeOnly = false;
   wake.checking++;
-  // With Hearing set to Accurate, the bigger model also listens for her name: the fast one
-  // often mishears real voices ("Hey Nexa" → "Hey, see you", "A C").
+  // With Hearing set to Accurate, the bigger model also listens for his name: the fast one
+  // often mishears real voices ("Hey Axis" → "Hey, see you", "A C").
   const quality = state.hearing === "accurate" ? "accurate" : "fast";
-  try { ({ text, pitch, owner } = await transcribe(pcm, "wake", quality)); } catch { return; } finally { wake.checking--; }
-  if (owner !== "matched") {
+  try { ({ text, pitch, owner, wakeOnly } = await transcribe(pcm, "wake", quality)); } catch { return; } finally { wake.checking--; }
+  const hit = matchWake(text);
+  if (!["matched", "not_required"].includes(owner) && !(wakeOnly && hit && !hit.rest)) {
     if (owner) report("wake-rejected", { reason: owner });
     return;
   }
   if (!text || generation !== wake.generation) return;
-  const hit = matchWake(text);
-  if (hit) noteVoice(pitch); // the person who called her decides Sir or Ma'am
-  report("wake-check", { text, matched: !!hit });
+  if (hit) noteVoice(pitch); // the person who called him decides Sir or Ma'am
+  report("wake-check", { ...(hit ? { text } : {}), matched: !!hit });
   if (!hit) {
-    if (isGreetingOnly(text)) wake.greeting = { pcm, at: performance.now() }; // her name may come next
+    if (isGreetingOnly(text)) wake.greeting = { pcm, at: performance.now() }; // his name may come next
 
     return;
   }
@@ -1268,7 +1314,7 @@ async function checkWakePhrase(pcm) {
   try { await startSession("wake", { command: hit.rest, pcm: reread }); } finally { wake.triggering = false; }
 }
 
-/* ---------- Voice session: talk with Nexa ---------- */
+/* ---------- Voice session: talk with Axis ---------- */
 
 const session = { on: false, id: 0, mode: "", listener: null };
 
@@ -1277,16 +1323,16 @@ function setOrb(mode) {
   sfx.analyze(mode === "thinking");
 }
 function reportSpeech(you, nexa) {
+  if (state.privateReply) return;
   report("speech", { you, nexa });
 }
 
 /**
- * mode "wake": she heard her name. She answers that one request, then goes back
- * to waiting, so the next request needs her name again. If only her name was
- * said, she replies "Yes, Sir?" (or Ma'am…) and takes the next sentence as the request.
- * mode "live" (tap the orb): a conversation until goodbye or Escape.
+ * mode "wake": he heard his name; answer the request or acknowledge a name-only call.
+ * mode "live": start listening automatically or when the orb is tapped.
+ * Both stay in conversation until goodbye or Escape.
  *
- * pcm: the recording that contained her name, re-read with the accurate model.
+ * pcm: the recording that contained his name, re-read with the accurate model.
  */
 async function startSession(mode, { command = "", pcm = null } = {}) {
   if (ownerEnrollment.active || !requireOwner()) return;
@@ -1311,14 +1357,12 @@ async function startSession(mode, { command = "", pcm = null } = {}) {
     report("session", { mode, command });
     if (!command) {
       await acknowledge(alive);
-      if (alive()) command = await listenForRequest(alive, 8000);
     }
     if (alive() && command) await handleRequest(command, alive);
-    if (alive()) endSession();
-    return;
+  } else {
+    report("session", { mode });
   }
 
-  report("session", { mode });
   reportSpeech("", "Speak naturally. You don't need to say my name. Say “goodbye” to finish.");
   while (alive()) {
     const request = await listenForRequest(alive, Infinity);
@@ -1342,7 +1386,7 @@ async function reread(pcm) {
 
 /**
  * Listens for one request. Returns its text, "" if nothing was said (or, with needName, if it
- * wasn't said with her name), or null if the mic failed.
+ * wasn't said with his name), or null if the mic failed.
  */
 async function listenForRequest(alive, maxIdleMs, needName = false) {
   while (alive()) {
@@ -1364,9 +1408,14 @@ async function listenForRequest(alive, maxIdleMs, needName = false) {
     try {
       const heard = await transcribe(pcm, needName ? "talk" : "request", state.hearing);
       if (!alive()) return "";
-      if (heard.owner && heard.owner !== "matched") {
+      if (heard.wakeOnly && matchWake(heard.text)?.rest === "") { await acknowledge(alive); continue; }
+      if (heard.owner && !["matched", "not_required"].includes(heard.owner)) {
         reportSpeech("", ownerMessage(heard.owner));
         if (["not_enrolled", "unavailable"].includes(heard.owner)) return null;
+        if (heard.owner === "too_short") {
+          await sayLine(ownerMessage(heard.owner), undefined, { chime: false });
+          continue;
+        }
         return ""; // stay silent for a different speaker
       }
       text = heard.text;
@@ -1389,11 +1438,11 @@ async function listenForRequest(alive, maxIdleMs, needName = false) {
       continue;
     }
     const hit = matchWake(text);
-    // Only her name: "Yes, Sir?", and the next sentence is for her even without it.
+    // Only his name: "Yes, Sir?", and the next sentence is for him even without it.
     if (hit && !hit.rest) { await acknowledge(alive); needName = false; continue; }
     if (hit || !needName) return hit ? hit.rest : text;
     report("talk-skip", { text });
-    reportSpeech(`“${text}”`, "Say “Nexa” when it's for me.");
+    reportSpeech(`“${text}”`, "Say “Axis” when it's for me.");
     return "";
   }
   return "";
@@ -1431,10 +1480,10 @@ async function handleRequest(command, alive) {
   await converse(command, alive, { display: presentation === "show" });
 }
 
-/** "Yes, Sir?" — her answer when you only say her name. */
+/** "Yes, Sir?" — his answer when you only say his name. */
 async function acknowledge(alive) {
   setOrb("speaking", "Speaking");
-  const line = titled("Yeah", "?");
+  const line = titled("Yes", "?");
   reportSpeech(undefined, line);
   if (state.tts || "speechSynthesis" in window) await sayLine(line, undefined, { chime: false });
   else sfx.heard();
@@ -1457,16 +1506,16 @@ async function converse(text, alive, { display = false } = {}) {
       if (!alive()) return;
       if (!spoke) { spoke = true; orb.pulse(0.6); }
       setOrb("speaking", "Speaking");
-      reportSpeech(undefined, sentence); // subtitles follow her voice, sentence by sentence
+      reportSpeech(undefined, sentence); // subtitles follow his voice, sentence by sentence
     },
   });
-  // If she couldn't speak (voice unavailable), still show the answer as a subtitle.
+  // If he couldn't speak (voice unavailable), still show the answer as a subtitle.
   if (alive() && !spoke && reply) reportSpeech(undefined, cleanForSpeech(reply));
 }
 
 function interruptSession() {
   if (session.listener) return; // already listening
-  stopGeneration();              // her answer stops; the session moves on
+  stopGeneration();              // his answer stops; the session moves on
 }
 
 /** End the conversation while the same orb keeps animating. */
@@ -1486,27 +1535,36 @@ async function loadVoices() {
   try {
     const result = await (await fetch("/api/voices")).json();
     const ids = result.voices.map(voice => voice.id);
-    if (!ids.includes(state.voice)) state.voice = ids.includes(result.default) ? result.default : ids[0] || "";
+    const male = result.voices.filter(voice => /\bmale\b/i.test(voice.label || "")).map(voice => voice.id);
+    if (male.length && (!male.includes(state.voice) || state.voice === "en_GB-alan-medium")) {
+      state.voice = male.includes("en_US-ryan-medium") ? "en_US-ryan-medium" : male.includes(result.default) ? result.default : male[0];
+    }
+    else if (!ids.includes(state.voice)) state.voice = ids.includes(result.default) ? result.default : ids[0] || "";
+    savePref("voiceNexa", state.voice);
   } catch { /* the server uses its configured voice */ }
 }
 
 /* Owner enrollment pauses all other listeners; samples live only in memory. */
-const OWNER_PROMPT = "Hey Nexa, this is my voice, and I'm ready to talk with you.";
+const OWNER_PROMPT = "Hey Axis, this is my voice, and I'm ready to talk with you.";
 const ownerEnrollment = { active: false, busy: false, saving: false, samples: [], listener: null, id: 0 };
 
 function ownerMessage(reason) {
   return {
-    not_enrolled: "Tap the orb to set up your voice before speaking to Nexa.",
+    not_enrolled: "Tap the orb to set up your voice before speaking to Axis.",
     not_owner: "That voice didn't match your profile. Try again in a quiet room.",
-    too_short: "Please say a complete sentence so I can check your voice.",
-    unavailable: "Voice checking is unavailable. Run setup.ps1, then restart Nexa.",
+    too_short: "That recording was too short to verify your voice. Please try a slightly longer phrase.",
+    unavailable: "Voice checking is unavailable. Run setup.ps1, then restart Axis.",
   }[reason] || "I didn't catch that clearly. Please try again.";
 }
 
 function requireOwner() {
-  if (state.owner.enrolled) return true;
+  if (voiceAllowed()) return true;
   if (!ownerEnrollment.active) enrollOwner();
   return false;
+}
+
+function voiceAllowed() {
+  return state.owner.required === false || state.owner.enrolled;
 }
 
 function cancelEnrollment() {
@@ -1517,7 +1575,7 @@ function cancelEnrollment() {
   ownerEnrollment.listener = null;
   ownerEnrollment.samples = [];
   stopSpeaking();
-  setOrb(wake.enabled && state.owner.enrolled ? "listening" : "idle");
+  setOrb(wake.enabled && voiceAllowed() ? "listening" : "idle");
   if (wake.enabled) wakeLoop();
 }
 
@@ -1529,8 +1587,8 @@ function pcmBase64(pcm) {
 }
 
 /** First-run enrollment is spoken, so setup needs no visible interface. */
-async function enrollOwner() {
-  if (ownerEnrollment.active || state.owner.enrolled) return;
+async function enrollOwner(replace = false) {
+  if (ownerEnrollment.active || (state.owner.enrolled && !replace)) return;
   ownerEnrollment.active = ownerEnrollment.busy = true;
   const id = ++ownerEnrollment.id;
   const active = () => ownerEnrollment.active && ownerEnrollment.id === id;
@@ -1542,7 +1600,7 @@ async function enrollOwner() {
     const prepared = await fetch("/api/owner/prepare", { method: "POST" });
     const setup = await prepared.json();
     if (!active()) return;
-    if (!prepared.ok) throw new Error(setup.error || "Voice recognition could not start. Please restart Nexa.");
+    if (!prepared.ok) throw new Error(setup.error || "Voice recognition could not start. Please restart Axis.");
     setOrb("speaking");
     await sayLine("Repeat this once, then pause. " + OWNER_PROMPT);
     if (!active()) return;
@@ -1566,7 +1624,7 @@ async function enrollOwner() {
     if (!active()) return;
     if (!response.ok) throw new Error(result.error || "Voice setup failed. Tap the orb to try again.");
     state.owner = result;
-    await sayLine("You're ready. Say Hey Nexa whenever you need me.");
+    await sayLine("You're ready. Say Axis or Hey Axis to wake me, then speak naturally.");
   } catch (error) {
     ownerEnrollment.saving = false;
     if (active()) {
@@ -1580,18 +1638,19 @@ async function enrollOwner() {
   }
 }
 
-async function activateOrb() {
+async function activateOrb(event) {
   await initialized;
   if (ownerEnrollment.active) return;
+  if (event?.shiftKey) { await enrollOwner(true); return; }
   if (session.on) { interruptSession(); return; }
-  if (!state.owner.enrolled) { await enrollOwner(); return; }
+  if (!voiceAllowed()) { await enrollOwner(); return; }
   if (!wake.enabled) setWake(true);
   await startSession("live");
 }
 
 els.orb.addEventListener("click", activateOrb);
 els.orb.addEventListener("keydown", event => {
-  if (event.key === "Enter" || event.key === " ") { event.preventDefault(); activateOrb(); }
+  if (event.key === "Enter" || event.key === " ") { event.preventDefault(); activateOrb(event); }
 });
 document.addEventListener("keydown", event => {
   if (event.key !== "Escape") return;

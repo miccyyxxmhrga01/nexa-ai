@@ -1,17 +1,27 @@
-# Nexa: an AI assistant you can talk to, online or offline
+# Axis: an AI assistant you can talk to, online or offline
 
-A voice-only assistant with a glowing 3D talking orb. Her brain, hearing
-and voice all run on your own computer, so she works with no internet. When you
-*are* online she can search the web, and think with Groq, Gemini or Claude if you add
-a key. Say **"Hey Nexa"** and she answers out loud.
+A friendly male AI assistant with a glowing 3D talking orb. His brain, hearing
+and voice all run on your own computer, so he works with no internet. When you
+*are* online he can search the web, and think with Groq, Gemini or Claude if you add
+a key. Say **"Axis"** or **"Hey Axis"** once to wake him, then talk naturally.
+
+Axis speaks casually, with short replies, natural contractions, and light humour
+inspired by Jarvis. He gives the useful answer first and stays serious when a topic
+needs care. His default voice is Ryan, an American male Piper voice, at a quicker
+pace. Saved female or older Alan voice choices switch to Ryan when he is installed.
+On the maker's current PC, conversation uses the already-installed `gemma3:4b`
+model for more coherent replies; it can respond more slowly than the smaller 1B model.
 
 Made by **Mic Dahryl Caybin**.
+
+Existing settings and saved data are kept: Axis still uses `nexa_config.py`,
+the `NEXA_*` environment variables, and `%LOCALAPPDATA%\Nexa`.
 
 | Part | What it uses | Runs on |
 | --- | --- | --- |
 | Brain (offline) | [Gemma 3](https://ai.google.dev/gemma) served by [Ollama](https://ollama.com) | this PC |
 | Brain (online, optional) | Groq, Gemini or Claude, with your own API key | the internet |
-| Hearing | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (`base.en` and `small.en`) | this PC (NVIDIA card if there is one) |
+| Hearing | [faster-whisper](https://github.com/SYSTRAN/faster-whisper) (`base.en`, plus `small.en` or multilingual `small`) | this PC (NVIDIA card if there is one) |
 | Voice | [Piper](https://github.com/OHF-voice/piper1-gpl) neural voices, male by default, and [Kokoro](https://github.com/thewh1teagle/kokoro-onnx) casual voices | this PC |
 | PC commands | Start menu apps, websites, music and volume keys | this PC |
 | Web search | DuckDuckGo, wttr.in and Wikipedia. No key needed | the internet |
@@ -22,84 +32,91 @@ Made by **Mic Dahryl Caybin**.
 You need Windows 10 or 11 (64-bit), a microphone, about 5 GB of free disk space,
 8 GB of RAM or more, and internet for the first setup only.
 
-1. Double-click **NexaSetup.exe**. The installer isn't code-signed yet, so Windows may stop it:
+1. Double-click **AxisSetup.exe**. The installer isn't code-signed yet, so Windows may stop it:
    - *"Windows protected your PC"* (SmartScreen): click **More info** → **Run anyway**.
    - *"Smart App Control blocked…"*: there's no exception for a single app. The only way
      through is to turn Smart App Control off in **Windows Security → App & browser control →
      Smart App Control settings**. On Windows 11 with the April 2026 update or later it can be
      turned back on afterwards (older versions need a Windows reset for that), but it may then
-     block parts of Nexa again.
-2. Press **Install**. No admin rights are needed; Nexa goes into your own Programs folder.
+     block parts of Axis again.
+2. Press **Install**. No admin rights are needed; Axis goes into your own Programs folder.
 
-Setup downloads everything she needs. It takes 10 to 30 minutes depending on your
+Setup downloads everything he needs. It takes 10 to 30 minutes depending on your
 connection, and you can keep using your PC (press **Show details** to watch):
 - Python, if it isn't installed
 - Ollama and the Gemma model (about 0.8 GB)
-- Nexa's hearing (about 0.6 GB) and five voices (about 370 MB)
+- Axis's hearing (about 0.6 GB) and five voices (about 370 MB)
 - on PCs with an NVIDIA card: its speed-up for hearing, and six casual-sounding voices that run
   on it (about 2.5 GB in all)
 
-When it's done, Nexa's window opens with just her animated orb. Tap it to start
-voice setup and click **Allow** if your browser asks for the microphone. A **Nexa** shortcut is added to the Start menu (and the desktop, if you left
+When it's done, Axis's window opens with just his animated orb. Tap it to start
+voice setup and click **Allow** if your browser asks for the microphone. An **Axis** shortcut is added to the Start menu (and the desktop, if you left
 that ticked); use it from now on. No internet is needed after this.
 
-If setup stops halfway (for example the Wi-Fi drops), run NexaSetup.exe again and press
+If setup stops halfway (for example the Wi-Fi drops), run AxisSetup.exe again and press
 **Try again**; it picks up where it stopped.
 
-**Without the installer:** right-click **Nexa.zip** → **Properties** → tick **Unblock** →
-**OK**, extract it somewhere you'll keep it, open the **Nexa** folder and double-click
+**Without the installer:** right-click **Axis.zip** → **Properties** → tick **Unblock** →
+**OK**, extract it somewhere you'll keep it, open the **Axis** folder and double-click
 **`start.bat`**. The first start runs the same setup.
 
-## Share Nexa with another PC
+## Share Axis with another PC
 
-On a PC where Nexa is installed, run:
+On a PC where Axis is installed, run:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File make-package.ps1
 ```
 
 It builds two files in `dist\`, with only the app's own files in them:
-- **`NexaSetup.exe`** (about 2.5 MB): the installer. Share this one.
-- **`Nexa.zip`** (about 2 MB): the same app as a plain folder.
+- **`AxisSetup.exe`** (about 2.5 MB): the installer. Share this one.
+- **`Axis.zip`** (about 2 MB): the same app as a plain folder.
 
 Your API keys, chats, logs and downloaded models are **not** included. Each PC downloads
 its own models during setup and adds its own keys. The installer is built with the C#
-compiler that comes with Windows (`installer\NexaSetup.cs`), so nothing extra is needed.
+compiler that comes with Windows (`installer\AxisSetup.cs`), so nothing extra is needed.
 
-Nexa knows she was made by Mic Dahryl Caybin on every PC. On the maker's own PC she also
-knows who she's talking with: that's set by a file named `maker` in `%LOCALAPPDATA%\Nexa`,
+Axis knows he was made by Mic Dahryl Caybin on every PC. On the maker's own PC he also
+knows who he's talking with: that's set by a file named `maker` in `%LOCALAPPDATA%\Nexa`,
 which never goes into the installer.
 
-## Talk to Nexa
+## Talk to Axis
 
-In background listening, Nexa only answers what you say **to her**. Include her name
-at the start or the end of each request:
+After your voice is set up, Axis waits for **"Axis"** or **"Hey Axis"** when his window
+opens. Calling his name wakes a continuous conversation. Then just ask questions,
+pause, and he answers out loud. You don't need his name or an orb tap for each
+question or command. He keeps listening for follow-ups.
 
-- *"Hey Nexa, what's the weather today?"*
-- *"Nexa, open Word for me"* or *"Nexa what is a black hole?"*
-- *"Turn up the volume Nexa"*, *"Open Spotify, Nexa"* or *"What time is it, Nexa?"*
-- Just *"Nexa"*: she answers *"Yes, Sir?"* and takes your next sentence as the request.
+Say **"goodbye"** or press **Esc** to end the conversation. While resting, he waits
+for his name. Say it at the start or the end of a request to resume a conversation:
 
-Talking *about* her, as in *"I read about Nexa today"*, doesn't wake her.
-Nexa normally shows only her animated orb. The orb reacts while she listens, thinks,
+- *"Hey Axis, what's the weather today?"*
+- *"Axis, open Word for me"* or *"Axis what is a black hole?"*
+- *"Turn up the volume Axis"*, *"Open Spotify, Axis"* or *"What time is it, Axis?"*
+- Just *"Axis"*: he answers *"Yes, Sir?"* and takes your next sentence as the request.
+
+Talking *about* him, as in *"I read about Axis today"*, doesn't wake him.
+Axis normally shows only his animated orb. The orb reacts while he listens, thinks,
 and speaks. Normal conversation stays voice-only, with no chat box, menus, or settings.
 
-- Say **"Hey Nexa"** with a request for a spoken answer.
-- **Tap the orb** to start a continuous conversation without repeating her name.
-- **Tap while she speaks** to interrupt her.
+- **"Hey Axis"** or **tap the orb** to resume a conversation after goodbye or Escape.
+- **Tap while he speaks** to interrupt him.
 - Say **"goodbye"** or press **Esc** to end the conversation.
 - On a new PC, tap the orb once and repeat one short sentence to set up your voice.
   Pause when you're done. Press **Esc** to cancel setup.
 
-Follow-up context stays in memory while Nexa is open. Previously saved voice selections
-and enrolled voice profiles continue to work. Her delivery is now Natural, with short,
+Follow-up context stays in memory while Axis is open. Previously saved voice selections
+and enrolled voice profiles continue to work. His delivery is now Natural, with short,
 casual replies and contractions instead of formal assistant language.
+When room noise keeps the microphone level high, a local speech detector checks
+for a pause so short commands can finish. A recording that actually reaches the
+35-second limit is still rejected as incomplete; pause between longer requests.
 
-Her window keeps listening while it's minimized or behind other windows.
+His window keeps listening while it's minimized or behind other windows.
 
-## Ask Nexa to show something
+## Ask Axis to show something
 
-- **"Hey Nexa, show me the weather"** opens a hologram-style display with the requested answer.
+- **"Hey Axis, show me the weather"** opens a hologram-style display with the requested answer.
 - **"Can you show me a comparison table?"** shows a table; code requests can show a code block.
 - **"Show your last answer"** puts the previous answer on screen without asking an AI again.
 - **"Show me the current time"** opens a live local clock, even offline.
@@ -117,8 +134,8 @@ is shown rather than executed. API keys and model selection remain in code.
 
 ## Commands: apps, websites, music
 
-Tell Nexa to do something on the PC and she does it at once, even offline. She says what she
-did (*"Opening Spotify, Sir."*). Say it to her like any request (*"Hey Nexa, open Spotify"*).
+Tell Axis to do something on the PC and he does it at once, even offline. He says what he
+did (*"Opening Spotify, Sir."*). Say it to him like any request (*"Hey Axis, open Spotify"*).
 
 | Say | What happens |
 | --- | --- |
@@ -127,23 +144,37 @@ did (*"Opening Spotify, Sir."*). Say it to her like any request (*"Hey Nexa, ope
 | *open Downloads*, *open the Recycle Bin*, *open Bluetooth settings* | Opens the folder or Settings page |
 | *close Spotify*, *close Chrome* | Closes the app's windows like their X button; it can still ask to save |
 | *play lofi beats on Spotify*, *search Spotify for Taylor Swift* | Opens Spotify's search for it (Spotify can't be told to start a song without its paid developer account, so click the one you want) |
-| *play despacito on YouTube* | Starts the first video for it on YouTube |
+| *play despacito on YouTube* | Opens the first matching video on YouTube; browser autoplay rules may require pressing Play |
+| *show me a video about space on YouTube in Chrome*, *watch a video about space* | Opens a matching YouTube video in the requested browser, or your default browser |
+| *open YouTube in Chrome*, *play lofi on YouTube using Edge* | Uses that installed browser; without a browser name, uses your default |
 | *play shape of you* | Spotify search if Spotify is installed, otherwise YouTube |
 | *play*, *pause*, *next song*, *skip*, *previous song* | Controls whatever is playing: Spotify, YouTube, any player |
 | *volume up* / *turn it down* / *louder* / *mute*, *set the volume to 30* | Changes the PC's volume |
 | *what's this song?* | Reads the song from Spotify's window |
 | *take a screenshot*, *show the desktop*, *lock the PC* | What it says |
+| *read my notifications*, *do I have any notifications?* | Reads up to five recent notifications currently in Windows Notification Center |
+| *enable notification access* | Checks Windows notification access and requests it if Windows reports that permission is undecided |
 
 Several at once work too: *"open Spotify and play lofi"*, *"open Notepad and Calculator"*.
 
-She only does these things. She never runs a command an AI wrote, never deletes anything, and
+He only does these things. He never runs a command an AI wrote, never deletes anything, and
 won't shut down or restart the PC. Questions (*"how do I open Spotify?"*) still get a normal
 answer. Play and pause are the keyboard's play/pause key, so *play* while music is already
 playing pauses it.
 
+Notification reading uses the native Windows notification listener, only when you ask.
+It can read what apps have posted to Windows Notification Center, including messages that
+appear there. It cannot see inbox messages that an app never posted, and it does not
+dismiss notifications. Notification replies are spoken locally, excluded from AI chat
+history, and omitted from Axis's speech/command logs. Windows permission or API failures
+produce an explanation instead of invented notifications.
+
+YouTube lookup falls back to opening search results if it cannot find a playable video.
+The browser handles playback, sign-in, ads, and any autoplay restrictions.
+
 ## Configure AI in code
 
-Edit **`nexa_config.py`** in the Nexa folder. If it isn't there, copy
+Edit **`nexa_config.py`** in the Axis folder. If it isn't there, copy
 `nexa_config.example.py` to `nexa_config.py` first:
 
 ```python
@@ -156,65 +187,119 @@ ONLINE_BRAIN_ORDER = ("groq", "gemini", "claude")
 ```
 
 Add your keys inside the quotes and set `LOCAL_MODEL` to an installed Ollama model.
-Restart Nexa after editing. Configuration never appears in the app.
+Restart Axis after editing. Configuration never appears in the app.
 
-Every spoken request uses automatic AI selection. While online, Nexa tries available
+Every spoken request uses automatic AI selection. While online, Axis tries available
 models from configured providers in `ONLINE_BRAIN_ORDER`. A failed key, exhausted quota,
 provider error, or empty answer moves to the next option. Without internet, or if every
-online option fails, she uses `LOCAL_MODEL` on this PC. Offline requests skip online
+online option fails, he uses `LOCAL_MODEL` on this PC. Offline requests skip online
 model discovery. No model picker or settings screen is needed.
 
 The private `nexa_config.py` file is excluded from Git and shared packages; only the
 empty example is packaged. Environment variables (`ASSISTANT_MODEL`, `OLLAMA_URL`,
 `GROQ_API_KEY`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`) override the corresponding code
-settings. Existing keys saved in Nexa's data folder are still supported.
+settings. Existing keys saved in Axis's data folder are still supported.
+
+## Obsidian memory (optional)
+
+Obsidian stores notes as local Markdown files. Axis connects directly to a dedicated
+vault folder, so no plugin, account, API key, or running Obsidian window is required.
+
+1. Create a folder outside OneDrive, for example `C:\Users\you\Axis Memory`.
+2. In Obsidian, open the vault switcher, choose **Manage vaults**, then
+   **Open folder as vault**, and select that folder.
+3. Add `OBSIDIAN_VAULT = r"C:\Users\you\Axis Memory"` to your private
+   `nexa_config.py` (use your actual folder path), then restart Axis's Python server.
+   An `OBSIDIAN_VAULT` environment variable overrides this setting.
+4. Say **"Remember that I prefer short answers."** Axis confirms only after saving
+   a new note in the vault's `Memories` folder.
+5. Ask **"What answers do I prefer?"** or **"What do you remember about me?"**
+   Relevant saved notes are supplied to the local model, including after a restart.
+
+Edit a note in Obsidian to correct it, or delete it there to remove it from future
+lookups. You can also write your own Markdown notes inside `Memories`. Axis reads
+that folder plus an optional `About me.md` at the vault root. The About me note is
+included in every reply; a line such as `Preferred address: Sir` also sets his title
+for you. Other notes are limited to five matches per question. Axis does not save
+ordinary conversations automatically. Lookup currently uses matching words, so a
+very different phrasing may miss a memory. Notes over 16 KB are skipped; each saved
+memory must be under 2,000 characters. Current conversation history can still contain
+an older fact after its note is edited or deleted; reload Axis to clear that history.
+
+**Privacy:** while `OBSIDIAN_VAULT` is configured, every AI reply uses local Ollama,
+including follow-ups, to keep memories out of online AI providers. Unrelated web
+searches can still run when enabled. Personal questions with matching notes skip
+web search. Notes are plain text on disk; keep passwords and API keys elsewhere.
+Personal vault contents and the private configuration are excluded from packages.
 
 ## Web search
 
-When web search is enabled in the saved preferences and the PC is online, Nexa searches
+When web search is enabled in the saved preferences and the PC is online, Axis searches
 for questions that need fresh information: weather, news, prices, scores, "latest…",
 "who is the current…", or anything starting with *"search for…"* or *"look up…"*.
 Answers are read aloud in plain language. Other questions are answered without
 searching. Search is enabled by default; it has no visible controls.
 
-## Her look and sounds
+## His look and sounds
 
-- **Her orb, a cloud of teal light.** A small, soft point of light sits at the center of thousands
+- **His orb, a cloud of teal light.** A small, soft point of light sits at the center of thousands
   of glowing particles, joined by fine nearby connections. Segmented holographic arcs rotate
-  in opposite directions, with fine radial ticks and a soft scanning sweep. A faint perspective
-  floor gives it depth. The cloud turns slowly and responds to your voice while listening and
-  hers while speaking; the light and cloud sway gently and pulse with her speech, then settle
+  in opposite directions, with fine radial ticks and a soft scanning sweep, on a black background.
+  The cloud turns slowly and responds to your voice while listening and
+  his while speaking; the light and cloud sway gently and pulse with his speech, then settle
   back at rest. Speech strengthens the waves through the particles. Thinking
   speeds up the rotation and brightens the connections. The orb settles beneath the display
-  when you ask Nexa to show something. It's drawn on the graphics card (WebGL), with a matching
+  when you ask Axis to show something. It's drawn on the graphics card (WebGL), with a matching
   particle effect on PCs without WebGL, and respects reduced-motion preferences.
-- **Her logo:** a deep-green badge with the same hologram inside: the glowing core, its rings,
+- **His logo:** a deep-green badge with the same hologram inside: the glowing core, its rings,
   and a tilted orbit carrying three stars. It's the app icon, the browser tab
   icon and the desktop shortcut.
-- **Sound effects:** a crystal chime before she speaks, a chime when she hears her name, a
-  soft swell when a voice conversation opens and closes, soft data ticks while she
-  analyzes, and a ping when she searches. Existing sound-effect preferences are retained.
-- When Nexa speaks, the central orb pulses with her voice. It stays on screen without subtitles.
-- She talks like a relaxed, friendly companion: short, natural answers, with a bit of humor
-  when it fits.
+- **Sound effects:** a crystal chime before he speaks, a chime when he hears his name, a
+  soft swell when a voice conversation opens and closes, soft data ticks while he
+  analyzes, and a ping when he searches. Existing sound-effect preferences are retained.
+- When Axis speaks, the central orb pulses with his voice. It stays on screen without subtitles.
+- He talks like a witty, playful companion: short, useful answers with quick wit, playful
+  comparisons and occasional dry one-liners. Serious or sensitive conversations stay caring
+  and straightforward, without jokes.
 
-## Her hearing
+## His hearing
+
+**Natural conversation mode:** set `OWNER_VOICE_REQUIRED = False` in your private
+`nexa_config.py`, then restart the Python server. Short commands such as "Open Chrome"
+go straight to speech recognition, without a speaker-duration check or mandatory voice
+setup. Axis still waits for his name before starting a conversation and still rejects
+unclear or unfinished audio. Anyone nearby can wake him and give commands while this
+mode is enabled. Unaddressed background speech is omitted from wake-listening logs.
+The existing voice profile is kept; set the value back to `True` to use owner-only checks.
+
+The following enrollment and speaker-verification behavior applies with owner-only
+checks enabled (the default for a new installation).
 
 On a new PC, tap the orb to enroll your voice with one short spoken prompt. First setup
 installs [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) and downloads its 28 MB
 English CAMPPlus speaker model. Listen to each sentence, repeat it aloud using your
 usual microphone in a quiet room, then pause. Repeat just this sentence:
-"Hey Nexa, this is my voice, and I'm ready to talk with you."
-Nexa records it once and checks that it contains at least two seconds of speech
+"Hey Axis, this is my voice, and I'm ready to talk with you."
+Axis records it once and checks that it contains at least two seconds of speech
 before saving the profile. Longer recordings are also checked for speaker changes.
 
-Every spoken request is checked locally before transcription, web search, AI providers,
-or PC commands. Without an enrolled voice, or if verification fails, spoken requests stay
-blocked. Other voices are ignored, including wake-up calls. Say a complete request,
-such as “Hey Nexa, can you open YouTube for me?” A single “Nexa” may be too short
-to identify your voice reliably and can be ignored. She uses the full recording for
+To redo voice setup with your current microphone, hold **Shift** and click the orb
+(or focus it and press **Shift+Enter**). Repeat the prompted sentence in a quiet room.
+Your existing profile stays saved until a replacement recording succeeds. Escape
+cancels without replacing it. This calibrates the speaker check; it does not train
+Whisper on your accent.
+
+Spoken requests are checked locally before transcription, web search, AI providers,
+or PC commands. Without an enrolled voice, or if verification fails, requests stay
+blocked. A short name-only call can wake him even when there is too little audio to
+identify the speaker; it cannot carry a command. Axis says “Yeah?” (with your saved
+title, if set) and waits for a full, verified request. Other mismatched voices are
+ignored. He uses the full recording for
 short requests; longer recordings also check four-second spans for speaker changes.
-Tapping the orb starts a conversation that checks your voice but does not require her name.
+Voice-woken conversations and tapping the orb both keep checking
+your voice without requiring his name for follow-ups. If a recording is too short to
+check your voice, he explains that the voice check needs a longer phrase and keeps
+listening. This is a speaker-verification limit, not a grammar requirement.
 
 The profile is stored in `%LOCALAPPDATA%\Nexa\owner_voice.json`, outside shared packages.
 The animation-only app has no profile-management controls. An existing enrolled profile
@@ -224,35 +309,44 @@ Speaker matching is a convenience filter, not authentication: recordings, cloned
 overlapping speakers, noise, and changes to your microphone can cause mistakes. It hasn't
 been calibrated to your voice until you enroll and try it. Don't use it as a security lock.
 
-After updating an older Nexa folder, `start.bat` runs setup once to add speaker recognition.
+After updating an older Axis folder, `start.bat` runs setup once to add speaker recognition.
 If downloads fail, connect to the internet and run `setup.ps1` again.
 
 After the speaker check, **Hearing: Accurate** uses the bigger speech model (`small.en`)
 for both wake phrases and requests. **Fast** uses the smaller `base.en` model. Accurate
 stays enabled by default even on CPU, where it takes longer. If the transcript is too
-uncertain, Nexa asks you to repeat instead of acting on a partial command. While she
-speaks, listening pauses briefly to avoid recognizing her own voice as your request.
+uncertain, Axis asks you to repeat instead of acting on a partial command. While he
+speaks, listening pauses briefly to avoid recognizing his own voice as your request.
 
-She waits for about **1.8 seconds of silence** before finishing a turn, so a short
+For English and Filipino/Taglish, put `WHISPER_ACCURATE_MODEL = "small"` in
+`nexa_config.py`, then restart Axis. The multilingual model downloads once and detects
+the spoken language; the Fast model remains English. Cebuano has no dedicated language
+code in this Whisper model, so recognition may be unreliable. English commands such as
+"open Chrome" and "read my notifications" remain the supported command phrases. The
+current speech voices are English voices and may mispronounce Filipino or Cebuano.
+Short name-only wake calls use a separate English decoder, since language detection
+on a single name can drop the word. Full requests keep using your selected model.
+
+He waits for about **1.8 seconds of silence** before finishing a turn, so a short
 pause can stay inside the same request. Quiet words after a loud first word are kept,
 and delayed browser callbacks don't count as silence. A spoken turn finishes automatically after a pause. Spoken turns can last about **35 seconds**;
-if the recording reaches that limit, she asks for a shorter request and doesn't act on
+if the recording reaches that limit, he asks for a shorter request and doesn't act on
 the unfinished sentence.
 
 Transcripts are checked word by word as well as phrase by phrase. In Accurate mode,
 an uncertain result gets one extra decoding attempt for softer speech. If it is still
-unclear, the whole turn is rejected and she asks you to repeat. Spoken replies also
+unclear, the whole turn is rejected and he asks you to repeat. Spoken replies also
 use the conversation history for follow-ups and are instructed to ask when a detail
 is ambiguous. These checks reduce guessing; they don't guarantee an exact transcript.
 
-Why she still mishears sometimes:
+Why he still mishears sometimes:
 - The models are small enough to run on a laptop, so they make more mistakes than cloud
   assistants.
 - A laptop's built-in microphone picks up room echo and fan noise. A headset or USB
   microphone helps the most.
 - Strong accents, fast speech, music or a TV in the background all lower accuracy.
 
-Speak clearly, about an arm's length from the microphone, and pause briefly after her name.
+Speak clearly, about an arm's length from the microphone, and pause briefly after his name.
 
 To run the speech checks without using your microphone or enrolling a voice:
 
@@ -276,15 +370,15 @@ Set these environment variables before running `start.bat`:
 | `ASSISTANT_MODEL` | `gemma3:1b` | offline model (`gemma3:4b` is smarter but needs a faster PC; download it with `ollama pull gemma3:4b`) |
 | `CODE_MODEL` | `qwen2.5-coder:7b` | offline model for pygame/VPython questions, used only if it's installed (`gemma3:4b` is smaller and faster but writes worse code) |
 | `CODE_KEEP_ALIVE` | `5m` | how long the code model stays loaded after an answer (it needs about 5 GB) |
-| `NEXA_VOICE` | `en_GB-cori-high` | default Piper voice in the `voices` folder |
-| `NEXA_PACE` | `1.08` | speaking pace (higher is slower and calmer) |
+| `NEXA_VOICE` | `en_US-ryan-medium` | default Piper voice in the `voices` folder |
+| `NEXA_PACE` | `0.88` | speaking pace (lower is faster) |
 | `WHISPER_MODEL` | `base.en` | fast hearing model |
 | `WHISPER_ACCURATE_MODEL` | `small.en` | accurate hearing model |
 | `NEXA_STT_DEVICE` | `auto` | `auto` uses an NVIDIA card when it works; `cpu` forces the processor |
 | `GEMINI_API_KEY` | (none) | Gemini key; overrides code configuration and previously saved keys |
 | `GROQ_API_KEY` | (none) | Groq key; overrides code configuration and previously saved keys |
 | `ANTHROPIC_API_KEY` | (none) | Claude key; overrides code configuration and previously saved keys |
-| `NEXA_BROWSER` | (her own window) | `default` opens her in your normal browser instead |
+| `NEXA_BROWSER` | (his own window) | `default` opens him in your normal browser instead |
 | `PORT` | `8000` | web page port |
 
 More voices: any [Piper voice](https://huggingface.co/rhasspy/piper-voices) works.
@@ -294,36 +388,36 @@ For example, Amy (female, US):
 .\.venv\Scripts\python.exe -m piper.download_voices en_US-amy-medium --data-dir voices
 ```
 
-Set `NEXA_VOICE` to the downloaded voice ID before starting Nexa to use it.
+Set `NEXA_VOICE` to the downloaded voice ID before starting Axis to use it.
 
 ## Troubleshooting
 
-Nexa runs without a console window. Everything she hears, and her microphone's status, is
+Axis runs without a console window. Everything he hears, and his microphone's status, is
 saved to `logs\nexa.log`:
 
 ```
-18:19:30 heard[wake] 'Hey Nexa, what is 2 plus 2?'  (2.5s of audio, waited 0.0s, took 1.4s)
+18:19:30 heard[wake] 'Hey Axis, what is 2 plus 2?'  (2.5s of audio, waited 0.0s, took 1.4s)
 18:24:40 page mic-open {"device": "Microphone (Realtek High Definition Audio)", ...}
 ```
 
-To watch it live, quit Nexa and start her from her folder with
+To watch it live, quit Axis and start him from his folder with
 `.venv\Scripts\python.exe server.py --open`, which shows it in a console window.
 
-- **She never reacts:** check that a `mic-open` line appears and that `heard[wake]` lines
+- **He never reacts:** check that a `mic-open` line appears and that `heard[wake]` lines
   show your words. Check that Windows allows apps to use
   the microphone (Settings → Privacy → Microphone).
 - **"Ollama not running":** start Ollama from the Start menu, or run `start.bat` again.
-- **To stop Nexa completely,** end its Python process in Windows Task Manager. Closing
-  only her window keeps her running in the background; the shortcut brings it back.
-- **Moved the Nexa folder?** Delete the `.venv` folder inside it and run `start.bat`
+- **To stop Axis completely,** end its Python process in Windows Task Manager. Closing
+  only his window keeps him running in the background; the shortcut brings it back.
+- **Moved the Axis folder?** Delete the `.venv` folder inside it and run `start.bat`
   again, then use the new shortcut.
 
 ## Uninstall
 
-1. Installed with NexaSetup.exe: open **Settings → Apps**, find **Nexa** and choose
+1. Installed with AxisSetup.exe: open **Settings → Apps**, find **Axis** and choose
    **Uninstall**. It asks whether to delete your saved keys and chats too.
-   From the zip: delete the Nexa folder and the Nexa shortcuts (desktop and Start menu),
-   and `%LOCALAPPDATA%\Nexa` (saved keys, chats and her window's settings).
+   From the zip: delete the Axis folder and the Axis shortcuts (desktop and Start menu),
+   and `%LOCALAPPDATA%\Nexa` (saved keys, chats and his window's settings).
 2. Ollama stays installed either way.
 3. Optional: uninstall **Ollama** in Windows Settings → Apps (its models are in
    `%USERPROFILE%\.ollama`), and delete the hearing models in
@@ -333,5 +427,5 @@ To watch it live, quit Nexa and start her from her folder with
 
 - Small offline models make more mistakes than cloud AI, and may summarize search
   results imperfectly; check the sources for anything important.
-- From the end of your sentence to her first word takes about 2 to 3 seconds, or longer
-  when she searches the web or runs on a PC without an NVIDIA card.
+- From the end of your sentence to his first word takes about 2 to 3 seconds, or longer
+  when he searches the web or runs on a PC without an NVIDIA card.

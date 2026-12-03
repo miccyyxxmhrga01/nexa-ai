@@ -4,7 +4,7 @@
     python eval.py nexa-coder --examples chat    # also show the closest tested example
     python eval.py --recheck                     # re-score every saved answer with the current checker
 
-Each model answers every task in data/eval_prompts.jsonl with Nexa's real system prompt,
+Each model answers every task in data/eval_prompts.jsonl with Axis's real system prompt,
 then the main program in each answer is run by checker/check.py. Two scores:
 
 - runs:  uses the library that was asked for and runs without errors (for pygame, it also
@@ -14,7 +14,7 @@ then the main program in each answer is run by checker/check.py. Two scores:
          so read the passing answers before trusting a number.
 
 --examples adds the most similar tested example (retrieval.py), either as a note under the
-question (the way Nexa adds web search results) or as an earlier turn of the chat. An
+question (the way Axis adds web search results) or as an earlier turn of the chat. An
 answer that mostly copies that example fails, since it would run without doing the task.
 
 Answers and results are saved to out/eval_<model>[_ex-<mode>].jsonl.

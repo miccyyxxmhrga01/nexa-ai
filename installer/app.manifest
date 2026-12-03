@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Nexa Setup runs as the current user (no admin prompt) and draws sharply on high-DPI screens. -->
+<!-- Axis Setup runs as the current user (no admin prompt) and draws sharply on high-DPI screens. -->
 <assembly manifestVersion="1.0" xmlns="urn:schemas-microsoft-com:asm.v1">
-  <assemblyIdentity version="1.0.0.0" name="Nexa.Setup"/>
+  <assemblyIdentity version="1.0.0.0" name="Axis.Setup"/>
   <trustInfo xmlns="urn:schemas-microsoft-com:asm.v2">
     <security>
       <requestedPrivileges xmlns="urn:schemas-microsoft-com:asm.v3">

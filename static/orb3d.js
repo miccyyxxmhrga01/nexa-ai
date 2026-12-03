@@ -1,4 +1,4 @@
-/* Nexa's orb: a small point of light, with waves moving a volume of teal particles.
+/* Axis's orb: a small point of light, with waves moving a volume of teal particles.
    Geometry is seeded once; each frame projects the same cloud with travelling waves and voice
    deformation. WebGL bloom supplies the haze. No libraries or network assets are needed. */
 
@@ -11,45 +11,6 @@ const ORB_PALETTES = {
 
 const ORB_GLSL = {
   quad: "attribute vec2 a; varying vec2 vUv; void main() { vUv = a * 0.5 + 0.5; gl_Position = vec4(a, 0.0, 1.0); }",
-
-  // Charcoal-green space, diffuse light in the volume, and a faint perspective floor.
-  backdrop: `
-#ifdef GL_FRAGMENT_PRECISION_HIGH
-precision highp float;
-#else
-precision mediump float;
-#endif
-uniform vec2 uRes;
-uniform vec2 uCenter;
-uniform float uUnit;
-uniform float uTime;
-uniform vec4 uMood;
-uniform float uIntro;
-void main() {
-  vec2 p = (gl_FragCoord.xy - uCenter) / uUnit;
-  float d2 = dot(p, p);
-  float energy = 0.3 * uMood.y + 0.2 * uMood.z + uMood.x * uMood.w;
-  vec3 col = vec3(0.067, 0.091, 0.083);
-  col += vec3(0.025, 0.043, 0.036) * exp(-d2 * 0.32);
-  float mist = 0.92 + 0.08 * sin(p.x * 3.0 + uTime * 0.08) * sin(p.y * 4.0 - uTime * 0.06);
-  col += vec3(0.065, 0.16, 0.13) * exp(-d2 * 1.5) * mist * (0.55 + energy * 0.35) * uIntro;
-  col += vec3(0.055, 0.12, 0.09) * exp(-d2 * 12.0) * (0.3 + energy * 0.3) * uIntro;
-
-  float floorHeight = uRes.y * 0.14;
-  float below = (floorHeight - gl_FragCoord.y) / floorHeight;
-  if (below > 0.0) {
-    float z = 1.0 / (below + 0.12);
-    float x = (gl_FragCoord.x - uRes.x * 0.5) / uRes.y * z * 5.0;
-    float across = abs(fract(x + 0.5) - 0.5);
-    float back = abs(fract(z * 2.0 + 0.5) - 0.5);
-    float lines = max(1.0 - smoothstep(0.0, 0.018 * z, across), 1.0 - smoothstep(0.0, 0.028 * z, back));
-    float fade = smoothstep(0.0, 0.22, below) * (1.0 - below * 0.7);
-    col += vec3(0.055, 0.12, 0.1) * lines * fade * 0.18;
-  }
-  vec2 v = gl_FragCoord.xy / uRes - 0.5;
-  col *= 1.0 - dot(v, v) * 0.55;
-  gl_FragColor = vec4(col, 1.0);
-}`,
 
   // The small light stays intact; its wave overlay is a set of rotating holographic arcs.
   core: `
@@ -219,7 +180,6 @@ class Orb3D {
     };
     const G = ORB_GLSL;
     return {
-      backdrop: link(G.quad, G.backdrop),
       core: link(G.quad, G.core),
       line: link(G.lineVert, G.lineFrag),
       dot: link(G.dotVert, G.dotFrag),
@@ -232,7 +192,7 @@ class Orb3D {
   /**
    * compact: the small orb on the welcome screen (drawn over the page, no background).
    * anchor: the element the orb sits on (the canvas itself if not given).
-   * world: the full-screen voice-session view (charcoal-green haze and bloom).
+   * world: the full-screen voice-session view (black background and bloom).
    */
   constructor(canvas, { compact = false, anchor = null, world = false } = {}) {
     this.canvas = canvas;
@@ -280,12 +240,11 @@ class Orb3D {
     const progs = this.progs = Orb3D.compile(gl);
     const uniforms = (p, names) => Object.fromEntries(names.map((n) => [n, gl.getUniformLocation(p, n)]));
     this.loc = {
-      quad: Object.fromEntries(["backdrop", "core", "bright", "blur", "composite"].map((k) => [k, gl.getAttribLocation(progs[k], "a")])),
+      quad: Object.fromEntries(["core", "bright", "blur", "composite"].map((k) => [k, gl.getAttribLocation(progs[k], "a")])),
       line: ["aPos", "aSide", "aColor"].map((n) => gl.getAttribLocation(progs.line, n)),
       dot: ["aPos", "aSide", "aColor"].map((n) => gl.getAttribLocation(progs.dot, n)),
     };
     this.u = {
-      backdrop: uniforms(progs.backdrop, ["uRes", "uCenter", "uUnit", "uTime", "uMood", "uIntro"]),
       core: uniforms(progs.core, ["uCenter", "uUnit", "uTime", "uIntro", "uRadius", "uMotion", "uEnergy", "uTint"]),
       line: uniforms(progs.line, ["uRes", "uGlow"]),
       dot: uniforms(progs.dot, ["uRes"]),
@@ -544,21 +503,8 @@ class Orb3D {
     const bloom = this.world ? this.targets : null;
     gl.bindFramebuffer(gl.FRAMEBUFFER, bloom ? bloom.scene.fb : null);
     gl.viewport(0, 0, W, H);
-    if (this.world) {
-      gl.disable(gl.BLEND);
-      this.quad("backdrop", () => {
-        const u = this.u.backdrop;
-        gl.uniform2f(u.uRes, W, H);
-        gl.uniform2f(u.uCenter, cx, cy);
-        gl.uniform1f(u.uUnit, U);
-        gl.uniform1f(u.uTime, t % 3600);
-        gl.uniform4f(u.uMood, L, listen, think, speak);
-        gl.uniform1f(u.uIntro, shown);
-      });
-    } else {
-      gl.clearColor(0, 0, 0, 0);
-      gl.clear(gl.COLOR_BUFFER_BIT);
-    }
+    gl.clearColor(0, 0, 0, this.world ? 1 : 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
 
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, light ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE);

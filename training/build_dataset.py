@@ -36,7 +36,7 @@ from nexa_prompt import nexa_system_prompt  # noqa: E402
 
 EXAMPLES = HERE / "data" / "examples"
 CACHE = HERE / "out" / "check_cache.json"
-SYSTEM_SHARE = 0.6  # rows that start with Nexa's system prompt; the rest have none
+SYSTEM_SHARE = 0.6  # rows that start with Axis's system prompt; the rest have none
 VALID_SHARE = 0.05
 MARK = re.compile(r"^<<<(PROMPT|ANSWER|END|CHECK none)>>>[ \t]*$", re.M)
 

@@ -1,7 +1,7 @@
-// Nexa's installer. A small Windows app, built by make-package.ps1 with the C# compiler that comes
-// with Windows (no extra tools). It unpacks Nexa into the user's Programs folder, runs setup.ps1
-// (Python, packages, Ollama, the AI brain, voices) with a progress bar, and adds Nexa to
-// Settings > Apps so she can be uninstalled. Everything is per-user: no admin rights needed.
+// Axis's installer. A small Windows app, built by make-package.ps1 with the C# compiler that comes
+// with Windows (no extra tools). It unpacks Axis into the user's Programs folder, runs setup.ps1
+// (Python, packages, Ollama, the AI brain, voices) with a progress bar, and adds Axis to
+// Settings > Apps so he can be uninstalled. Everything is per-user: no admin rights needed.
 using System;
 using System.Diagnostics;
 using System.Drawing;
@@ -17,14 +17,14 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: AssemblyTitle("Nexa Setup")]
-[assembly: AssemblyProduct("Nexa")]
+[assembly: AssemblyTitle("Axis Setup")]
+[assembly: AssemblyProduct("Axis")]
 [assembly: AssemblyCompany("Mic Dahryl Caybin")]
 [assembly: AssemblyCopyright("Made by Mic Dahryl Caybin")]
 [assembly: AssemblyVersion("1.0.0.0")]
 [assembly: AssemblyFileVersion("1.0.0.0")]
 
-namespace NexaSetup
+namespace AxisSetup
 {
     static class Program
     {
@@ -62,7 +62,7 @@ namespace NexaSetup
         }
     }
 
-    // A thin rounded progress bar in Nexa's greens.
+    // A thin rounded progress bar in Axis's greens.
     class Bar : Control
     {
         public float Value;
@@ -127,11 +127,11 @@ namespace NexaSetup
         // setup.ps1 announces each step with a line starting "==> "; these map them to the bar.
         // "Python packages" must come before "Python".
         static readonly Stage[] Stages = {
-            new Stage("Python packages", 0.10f, 0.30f, "Installing Nexa's components (about 300 MB)"),
+            new Stage("Python packages", 0.10f, 0.30f, "Installing Axis's components (about 300 MB)"),
             new Stage("NVIDIA", 0.30f, 0.46f, "Adding the graphics-card speed-up (about 2 GB)"),
-            new Stage("Ollama", 0.46f, 0.54f, "Installing Ollama, the engine for Nexa's brain"),
-            new Stage("AI brain", 0.54f, 0.70f, "Downloading Nexa's brain (about 0.8 GB)"),
-            new Stage("hearing and voices", 0.70f, 0.94f, "Downloading Nexa's hearing and voices"),
+            new Stage("Ollama", 0.46f, 0.54f, "Installing Ollama, the engine for Axis's brain"),
+            new Stage("AI brain", 0.54f, 0.70f, "Downloading Axis's brain (about 0.8 GB)"),
+            new Stage("hearing and voices", 0.70f, 0.94f, "Downloading Axis's hearing and voices"),
             new Stage("Shortcuts", 0.94f, 0.99f, "Adding shortcuts"),
             new Stage("Python", 0.03f, 0.10f, "Getting Python ready"),
         };
@@ -163,7 +163,7 @@ namespace NexaSetup
         public SetupForm()
         {
             using (Graphics g = CreateGraphics()) S = g.DpiX / 96f;
-            Text = "Nexa Setup";
+            Text = "Axis Setup";
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
@@ -192,7 +192,7 @@ namespace NexaSetup
             try { int on = 1; DwmSetWindowAttribute(Handle, 20, ref on, 4); } catch { } // dark title bar
         }
 
-        // The header: a deep-green band with Nexa's logo inside faint hologram rings.
+        // The header: a deep-green band with Axis's logo inside faint hologram rings.
         protected override void OnPaint(PaintEventArgs e)
         {
             Graphics g = e.Graphics;
@@ -219,7 +219,7 @@ namespace NexaSetup
             if (logo != null) g.DrawImage(logo, c.X - D(46), c.Y - D(46), D(92), D(92));
             using (Font f = new Font("Segoe UI Semibold", 24f))
             using (SolidBrush t = new SolidBrush(Theme.Text))
-                g.DrawString("Nexa", f, t, D(152), D(28));
+                g.DrawString("Axis", f, t, D(152), D(28));
             using (Font f = new Font("Segoe UI", 10.5f))
             using (SolidBrush t = new SolidBrush(Color.FromArgb(186, 226, 206)))
                 g.DrawString("Your AI assistant, running on your own PC", f, t, D(156), D(76));
@@ -262,8 +262,8 @@ namespace NexaSetup
         {
             welcome = Page();
             int W = welcome.Width, H = welcome.Height, x = D(36), w = W - D(72);
-            AddLabel(welcome, "Nexa talks with you, listens for “Hey Nexa”, searches the web, opens your apps " +
-                "and keeps working offline. Setup downloads what she needs once (about 3 GB), which takes 10 to 30 minutes.",
+            AddLabel(welcome, "Axis talks with you, listens for “Hey Axis”, searches the web, opens your apps " +
+                "and keeps working offline. Setup downloads what he needs once (about 3 GB), which takes 10 to 30 minutes.",
                 x, D(20), w, D(48), 10f, false, Theme.Muted);
             AddLabel(welcome, "Install folder", x, D(84), w, D(22), 9.5f, true, Theme.Text);
             folderBox = new TextBox();
@@ -280,10 +280,10 @@ namespace NexaSetup
             browse.Click += delegate { Browse(); };
             welcome.Controls.Add(browse);
             folderNote = AddLabel(welcome, "", x, D(144), w, D(20), 8.5f, false, Color.FromArgb(120, 170, 145));
-            if (InstalledFolder() != null) folderNote.Text = "Nexa is already installed here. Setup will update her and keep your settings.";
+            if (InstalledFolder() != null) folderNote.Text = "Axis is already installed here. Setup will update him and keep your settings.";
 
             desktopBox = Check(welcome, "Add a shortcut to the desktop", x, D(174));
-            launchBox = Check(welcome, "Open Nexa when setup finishes", x, D(204));
+            launchBox = Check(welcome, "Open Axis when setup finishes", x, D(204));
 
             installBtn = new PillButton(InstalledFolder() != null ? "Update" : "Install", true);
             installBtn.Size = new Size(D(128), D(40));
@@ -319,7 +319,7 @@ namespace NexaSetup
         {
             progress = Page();
             int W = progress.Width, H = progress.Height, x = D(36), w = W - D(72);
-            stepLabel = AddLabel(progress, "Unpacking Nexa", x, D(22), w, D(30), 13f, true, Theme.Text);
+            stepLabel = AddLabel(progress, "Unpacking Axis", x, D(22), w, D(30), 13f, true, Theme.Text);
             bar = new Bar();
             bar.Location = new Point(x, D(62));
             bar.Size = new Size(w, D(10));
@@ -365,7 +365,7 @@ namespace NexaSetup
             finish.Paint += PaintBadge;
             finishTitle = AddLabel(finish, "", D(104), D(24), W - D(140), D(34), 15f, true, Theme.Text);
             finishText = AddLabel(finish, "", D(104), D(62), W - D(140), D(150), 10f, false, Theme.Muted);
-            finishBtn = new PillButton("Open Nexa", true);
+            finishBtn = new PillButton("Open Axis", true);
             finishBtn.Size = new Size(D(128), D(40));
             finishBtn.Location = new Point(W - D(36) - finishBtn.Width, H - D(64));
             finishBtn.Click += delegate
@@ -419,7 +419,7 @@ namespace NexaSetup
         {
             string installed = InstalledFolder();
             if (installed != null) return installed;
-            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Nexa");
+            return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "Axis");
         }
 
         static string InstalledFolder()
@@ -439,10 +439,10 @@ namespace NexaSetup
         {
             using (FolderBrowserDialog dlg = new FolderBrowserDialog())
             {
-                dlg.Description = "Choose where to install Nexa. A folder named Nexa is made inside it.";
+                dlg.Description = "Choose where to install Axis. A folder named Axis is made inside it.";
                 if (dlg.ShowDialog(this) == DialogResult.OK)
-                    folderBox.Text = Path.GetFileName(dlg.SelectedPath).Equals("Nexa", StringComparison.OrdinalIgnoreCase)
-                        ? dlg.SelectedPath : Path.Combine(dlg.SelectedPath, "Nexa");
+                    folderBox.Text = Path.GetFileName(dlg.SelectedPath).Equals("Axis", StringComparison.OrdinalIgnoreCase)
+                        ? dlg.SelectedPath : Path.Combine(dlg.SelectedPath, "Axis");
             }
         }
 
@@ -451,7 +451,7 @@ namespace NexaSetup
             string dir = folderBox.Text.Trim();
             if (dir.Length == 0 || !Path.IsPathRooted(dir))
             {
-                MessageBox.Show(this, "Choose a full folder path, like " + DefaultFolder(), "Nexa Setup", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                MessageBox.Show(this, "Choose a full folder path, like " + DefaultFolder(), "Axis Setup", MessageBoxButtons.OK, MessageBoxIcon.Information);
                 return;
             }
             installDir = Path.GetFullPath(dir).TrimEnd('\\');
@@ -461,7 +461,7 @@ namespace NexaSetup
             busy = true;
             started = DateTime.Now;
             shown = 0f;
-            SetStage(0f, 0.03f, "Unpacking Nexa");
+            SetStage(0f, 0.03f, "Unpacking Axis");
             ShowPage(progress);
             ticker.Start();
             Thread t = new Thread(Install);
@@ -487,7 +487,7 @@ namespace NexaSetup
                         entry.ExtractToFile(target, true);
                     }
                 }
-                // Marks a folder Nexa's installer made, so uninstall.ps1 only ever removes such a folder.
+                // Marks a folder Axis's installer made, so uninstall.ps1 only ever removes such a folder.
                 File.WriteAllText(Path.Combine(installDir, ".nexa-installed"), Version);
                 SetStage(0.03f, 0.10f, "Getting Python ready");
 
@@ -586,10 +586,10 @@ namespace NexaSetup
         {
             using (RegistryKey k = Registry.CurrentUser.CreateSubKey(UninstallKey))
             {
-                k.SetValue("DisplayName", "Nexa");
+                k.SetValue("DisplayName", "Axis");
                 k.SetValue("DisplayVersion", Version);
                 k.SetValue("Publisher", Maker);
-                k.SetValue("DisplayIcon", Path.Combine(installDir, @"static\nexa.ico"));
+                k.SetValue("DisplayIcon", Path.Combine(installDir, @"static\axis.ico"));
                 k.SetValue("InstallLocation", installDir);
                 k.SetValue("InstallDate", DateTime.Now.ToString("yyyyMMdd"));
                 k.SetValue("UninstallString", "powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \""
@@ -624,19 +624,19 @@ namespace NexaSetup
                 if (ok)
                 {
                     bar.Value = 1f;
-                    finishTitle.Text = "Nexa is ready";
+                    finishTitle.Text = "Axis is ready";
                     string where = "the Start menu" + (wantDesktop ? " or your desktop" : "");
                     if (launchBox.Checked)
                     {
                         Launch();
-                        finishText.Text = "Nexa is opening now. Say “Hey Nexa” whenever you want to talk.\n\n" +
-                            "Find her later in " + where + ". To remove her, use Settings > Apps.";
+                        finishText.Text = "Axis is opening now. Say “Hey Axis” whenever you want to talk.\n\n" +
+                            "Find him later in " + where + ". To remove him, use Settings > Apps.";
                         finishBtn.Text = "Done";
                     }
                     else
                     {
-                        finishText.Text = "Open her from " + where + ", then say “Hey Nexa”. To remove her, use Settings > Apps.";
-                        finishBtn.Text = "Open Nexa";
+                        finishText.Text = "Open him from " + where + ", then say “Hey Axis”. To remove him, use Settings > Apps.";
+                        finishBtn.Text = "Open Axis";
                     }
                 }
                 else
@@ -663,7 +663,7 @@ namespace NexaSetup
             launched = true;
             try
             {
-                // pythonw runs her without a console window, the same way her shortcut does.
+                // pythonw runs him without a console window, the same way his shortcut does.
                 ProcessStartInfo psi = new ProcessStartInfo(Path.Combine(installDir, @".venv\Scripts\pythonw.exe"),
                     "\"" + Path.Combine(installDir, "server.py") + "\" --launch");
                 psi.WorkingDirectory = installDir;
@@ -672,7 +672,7 @@ namespace NexaSetup
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, "Couldn't open Nexa: " + ex.Message, "Nexa Setup", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, "Couldn't open Axis: " + ex.Message, "Axis Setup", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 
@@ -680,8 +680,8 @@ namespace NexaSetup
         {
             if (busy && !cancelled)
             {
-                DialogResult answer = MessageBox.Show(this, "Stop installing Nexa? Run setup again later and it continues where it stopped.",
-                    "Nexa Setup", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                DialogResult answer = MessageBox.Show(this, "Stop installing Axis? Run setup again later and it continues where it stopped.",
+                    "Axis Setup", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 if (answer != DialogResult.Yes) { e.Cancel = true; return; }
                 cancelled = true;
                 try

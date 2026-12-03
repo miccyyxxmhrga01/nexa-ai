@@ -1,4 +1,4 @@
-"""Nexa's system prompt, read from server.py so training and testing match what Nexa sends."""
+"""Axis's system prompt, read from server.py so training and testing match what Axis sends."""
 
 import ast
 from datetime import datetime

@@ -49,7 +49,7 @@ PARAMETER top_k 64
 PARAMETER num_ctx 4096
 LICENSE """Gemma is provided under and subject to the Gemma Terms of Use found at ai.google.dev/gemma/terms.
 This model is a modified version of Gemma 3 1B (instruction-tuned), fine-tuned with LoRA on
-pygame and VPython coding examples for the Nexa assistant. Use of it is subject to the Gemma
+pygame and VPython coding examples for the Axis assistant. Use of it is subject to the Gemma
 Prohibited Use Policy at ai.google.dev/gemma/prohibited_use_policy."""
 '''
 

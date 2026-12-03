@@ -5,7 +5,7 @@
 
 Only small LoRA matrices are trained (about 1% of the weights); the model itself stays
 frozen. Chats are laid out exactly as Ollama's gemma3 template sends them, and the loss
-is computed on Nexa's answers only, never on the prompts. The adapter is saved to
+is computed on Axis's answers only, never on the prompts. The adapter is saved to
 out/lora after every epoch, and also when you stop with Ctrl+C.
 """
 
